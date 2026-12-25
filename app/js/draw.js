@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { OrbitControls } from '../vendor/OrbitControls.js';
-import { parseDims, mergeSpecs, describe, toSTL, EXAMPLE } from './geometry.js';
+import { parseDims, mergeSpecs, describe, toSTL, verifyPart, EXAMPLE } from './geometry.js';
 import { traceProfile, selfIntersects } from './outline.js';
 import { savePart, parts } from './parts.js';
 
@@ -216,6 +216,15 @@ function build() {
   const shape = makeShape(spec);
   const geo = new THREE.ExtrudeGeometry(shape, { depth: spec.T, bevelEnabled: false, curveSegments: 40, steps: 1 });
   geo.center();
+  // Nothing is shown until the part proves itself: closed, manifold, and the
+  // size it measures is the size that was asked for.
+  const check = verifyPart(geo, spec, 1);
+  if (!check.ok) {
+    clearModel();
+    refused = 'The part did not come out right: ' + check.problems[0] + '.';
+    updateCaption();
+    return;
+  }
   geo.computeVertexNormals();
   const mat = new THREE.MeshStandardMaterial({
     color: dark ? 0x3a3a3e : 0xe9e5dd, roughness: 0.52, metalness: 0.05,

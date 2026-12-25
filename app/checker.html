@@ -1,0 +1,44 @@
+<!doctype html><meta charset="utf-8">
+<style>
+ body{font:15px/1.5 system-ui,sans-serif;background:#f7f3ea;color:#1b2a41;padding:28px 32px;margin:0}
+ h1{font-size:22px;margin:0 0 4px} .sub{color:#6b6252;margin:0 0 22px}
+ .card{background:#fffdf8;border:1px solid #e2dbcc;border-radius:10px;padding:14px 16px;margin:0 0 12px;max-width:760px}
+ .t{font-weight:600} .ok{color:#2f6b46} .bad{color:#a33b2b}
+ .p{margin:6px 0 0;color:#4a4436} code{background:#f1ece0;padding:1px 5px;border-radius:4px}
+</style>
+<h1>Part checker — three parts put through it</h1>
+<p class="sub">A diagnostic page, not the app: it builds three meshes in the browser and prints what the checker says about each.</p>
+<div id="out"></div>
+<script type="module">
+import * as THREE from './vendor/three.module.min.js';
+import { verifyPart } from './js/geometry.js';
+const out = document.getElementById('out');
+function row(name, asked, res) {
+  const el = document.createElement('div');
+  el.className = 'card';
+  el.innerHTML = '<div class="t ' + (res.ok ? 'ok' : 'bad') + '">' + name + ' — ' + (res.ok ? 'accepted' : 'rejected') + '</div>' +
+    '<div class="p">asked for <code>' + asked + '</code></div>' +
+    (res.ok ? '<div class="p">measures ' + Object.entries(res.size).map(([k, v]) => k + ' ' + v.toFixed(1)).join(', ') + ' mm</div>'
+            : '<div class="p">' + res.problems.map(p => '· ' + p).join('<br>') + '</div>');
+  out.appendChild(el);
+}
+function plate(L, H, T) {
+  const s = new THREE.Shape();
+  s.moveTo(-L / 2, -H / 2); s.lineTo(L / 2, -H / 2); s.lineTo(L / 2, H / 2); s.lineTo(-L / 2, H / 2); s.closePath();
+  const g = new THREE.ExtrudeGeometry(s, { depth: T, bevelEnabled: false, steps: 1 });
+  g.center(); g.computeVertexNormals();
+  return g;
+}
+row('Bracket 100 × 36 × 24', 'L 100, H 36, T 24', verifyPart(plate(100, 36, 24), { L: 100, H: 36, T: 24 }, 1));
+row('Wrong size', 'L 100, H 36, T 24', verifyPart(plate(50, 36, 24), { L: 100, H: 36, T: 24 }, 1));
+const broken = plate(100, 36, 24);
+const pos = broken.getAttribute('position');
+const keep = pos.count - 3;
+const arr = new Float32Array(keep * 3);
+for (let i = 0; i < keep * 3; i++) arr[i] = pos.array[i];
+const cut = new THREE.BufferGeometry();
+cut.setAttribute('position', new THREE.BufferAttribute(arr, 3));
+cut.computeBoundingBox();
+row('Hole in the surface', 'L 100, H 36, T 24', verifyPart(cut, { L: 100, H: 36, T: 24 }, 1));
+window.__done = true;
+</script>

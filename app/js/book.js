@@ -94,15 +94,26 @@ function fmtDate(d) {
   return dt.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
 }
 
-export function ask(q) {
+export async function ask(q, onPct) {
   if (!idx) return null;
   const segs = current.segments.filter(s => s.text && s.text.trim().length > 1);
   const hits = search(idx, q, 3);
+  // Nothing close enough in this lecture: say so without waking the model, so
+  // it can never fill the gap with something the lecture did not say.
   if (!hits.length || hits[0].s < 1.1) {
     return { q, none: true, best: hits[0] ? segs[hits[0].i] : null };
   }
   const top = hits.filter(h => h.s >= hits[0].s * 0.45).slice(0, 2).map(h => segs[h.i]);
-  return { q, lines: top };
+  try {
+    // loaded on demand, so a model that cannot start can never stop the page
+    const { answerFromLines } = await import('./llm.js');
+    const r = await answerFromLines(q, top);
+    if (r.refused) return { q, none: true, best: top[0], model: !r.failed };
+    if (r.text) return { q, lines: top, text: r.text, model: true };
+    return { q, lines: top, failed: true };
+  } catch (e) {
+    return { q, lines: top, failed: true };
+  }
 }
 
 export function renderAsk(entry) {
@@ -114,13 +125,25 @@ export function renderAsk(entry) {
   log.appendChild(qEl);
   const aEl = document.createElement('div');
   aEl.className = 'ask-a';
+  if (entry.pending) {
+    aEl.innerHTML = '<div class="t">' + esc(entry.pending) + '</div>';
+    log.appendChild(aEl);
+    log.scrollTop = log.scrollHeight;
+    return aEl;
+  }
   if (entry.none) {
     aEl.innerHTML = `<div class="t none">This lecture doesn't cover that.${entry.best ? ' The closest thing said was at ' + mmss(entry.best.t0) + '.' : ''}</div>
       <div class="src">From the lecture only</div>`;
   } else {
     const body = entry.lines.map(l => esc(l.text.trim())).join(' ');
     const at = entry.lines[0] ? mmss(entry.lines[0].t0) : '';
-    aEl.innerHTML = `<div class="t">${body}</div><div class="src">From the lecture · ${at}</div>`;
+    if (entry.text) {
+      aEl.innerHTML = `<div class="t">${esc(entry.text)}</div>` +
+        `<div class="said">“${esc(entry.lines[0].text.trim())}”</div>` +
+        `<div class="src">From the lecture · ${at}${entry.model ? ' · answered on this device' : ''}</div>`;
+    } else {
+      aEl.innerHTML = `<div class="t">${body}</div><div class="src">From the lecture · ${at}${entry.failed ? ' · the on-device model could not start, so this is the lecture’s own words' : ''}</div>`;
+    }
   }
   log.appendChild(aEl);
   log.scrollTop = log.scrollHeight;

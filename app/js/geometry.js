@@ -269,3 +269,68 @@ function profileSVG(spec, w, h) {
     ${dims}
   </svg>`;
 }
+
+/**
+ * Check a built part before anyone is shown it.
+ * A part is only real if every edge of the mesh is shared by exactly two
+ * triangles (closed, manifold), the volume is positive, and the measured
+ * extents match the numbers that were asked for. Returns { ok, problems }.
+ */
+export function verifyPart(geo, spec, tol = 0.5) {
+  const problems = [];
+  const pos = geo.getAttribute('position');
+  if (!pos || pos.count < 12) return { ok: false, problems: ['the mesh is empty'] };
+
+  // edges that are not shared by exactly two triangles are holes or fins
+  const edges = new Map();
+  const idx = geo.getIndex();
+  const tri = (i) => (idx ? idx.getX(i) : i);
+  const count = idx ? idx.count : pos.count;
+  // vertices are duplicated in a non-indexed mesh, so faces only count as
+  // neighbours when they meet at the same place - weld by position first
+  const weld = new Map();
+  const vkey = (j) => {
+    const k = pos.getX(j).toFixed(3) + ',' + pos.getY(j).toFixed(3) + ',' + pos.getZ(j).toFixed(3);
+    let w = weld.get(k);
+    if (w === undefined) { w = weld.size; weld.set(k, w); }
+    return w;
+  };
+  const key = (a, b) => (a < b ? a + ':' + b : b + ':' + a);
+  for (let i = 0; i + 2 < count; i += 3) {
+    const a = tri(i), b = tri(i + 1), c = tri(i + 2);
+    for (const [x, y] of [[a, b], [b, c], [c, a]]) {
+      const k = key(vkey(x), vkey(y));
+      edges.set(k, (edges.get(k) || 0) + 1);
+    }
+  }
+  let open = 0, fin = 0;
+  for (const [, n] of edges) { if (n === 1) open++; else if (n > 2) fin++; }
+  if (open) problems.push(open + ' open edge' + (open === 1 ? '' : 's') + ' - the part is not closed');
+  if (fin) problems.push(fin + ' edge' + (fin === 1 ? '' : 's') + ' shared by more than two faces');
+
+  // volume, by the signed tetrahedron sum: it must be a real, positive body
+  let vol = 0;
+  const A = [0, 0, 0], B = [0, 0, 0], C = [0, 0, 0];
+  for (let i = 0; i + 2 < count; i += 3) {
+    const p = [tri(i), tri(i + 1), tri(i + 2)].map((j) => [pos.getX(j), pos.getY(j), pos.getZ(j)]);
+    A[0] = p[0][0]; A[1] = p[0][1]; A[2] = p[0][2];
+    B[0] = p[1][0]; B[1] = p[1][1]; B[2] = p[1][2];
+    C[0] = p[2][0]; C[1] = p[2][1]; C[2] = p[2][2];
+    vol += (A[0] * (B[1] * C[2] - B[2] * C[1]) - A[1] * (B[0] * C[2] - B[2] * C[0]) + A[2] * (B[0] * C[1] - B[1] * C[0])) / 6;
+  }
+  vol = Math.abs(vol);
+  if (!(vol > 0.001)) problems.push('the part has no volume');
+
+  // the size it measures against the size that was asked for
+  geo.computeBoundingBox();
+  const bb = geo.boundingBox;
+  // the shape lies in x/y and is extruded along z, before any display rotation
+  const size = { L: bb.max.x - bb.min.x, H: bb.max.y - bb.min.y, T: bb.max.z - bb.min.z };
+  for (const k of ['L', 'H', 'T']) {
+    if (!Number.isFinite(spec[k])) continue;
+    if (Math.abs(size[k] - spec[k]) > tol) {
+      problems.push('measured ' + k + ' ' + size[k].toFixed(2) + ' mm but ' + spec[k] + ' mm was asked for');
+    }
+  }
+  return { ok: problems.length === 0, problems, size, volume: vol };
+}

@@ -576,14 +576,25 @@ $('#ask-form').addEventListener('submit', (e) => {
   const q = $('#ask-input').value.trim();
   if (!q) return;
   $('#ask-input').value = '';
-  const entry = ask(q);
-  if (entry) renderAsk(entry);
+  runAsk(q);
 });
 $('#ask-suggest').addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b) return;
-  const entry = ask(b.textContent);
-  if (entry) renderAsk(entry);
+  runAsk(b.textContent);
 });
+
+async function runAsk(q) {
+  const pending = renderAsk({ q, pending: 'Reading the lecture…' });
+  let shown = false;
+  const onPct = (pct) => {
+    if (!pending) return;
+    if (!shown) { pending.querySelector('.t').textContent = 'Downloading the on-device model once (about 180 MB). It stays on this device and works offline after.'; shown = true; }
+    pending.querySelector('.t').textContent = 'Downloading the on-device model once — ' + pct + '%. It stays on this device and works offline after.';
+  };
+  const entry = await ask(q, onPct);
+  if (pending) pending.remove();
+  if (entry) renderAsk(entry);
+}
 
 /* ---------- toast ---------- */
 function toast(msg) {
