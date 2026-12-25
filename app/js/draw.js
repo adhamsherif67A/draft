@@ -206,6 +206,7 @@ function build() {
 
 function recompute() {
   spec = mergeSpecs({ typed: typedSpec, read: readSpec, shape: shapeOverride });
+  try { localStorage.setItem('draft.lastPart', JSON.stringify({ L: spec.L, H: spec.H, T: spec.T, n: spec.n, d: spec.d, shape: spec.shape })); } catch (e) {}
   build();
   updateCaption();
 }

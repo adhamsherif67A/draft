@@ -1,5 +1,6 @@
 import { createEngine, hasGoogle, warmLocal } from './stt.js';
 import { mountBook, ask, renderAsk } from './book.js';
+import { partSVG } from './geometry.js';
 import { mmss } from './text.js';
 
 const $ = (s) => document.querySelector(s);
@@ -75,16 +76,25 @@ function paintHome() {
     $('#cover-course').textContent = `${last.course || 'Lecture'} · Lecture ${String(countIn(last.course)).padStart(2, '0')}`;
     $('#cover-date').textContent = fmtShort(last.date);
     $('#cover-spine').textContent = last.course || 'Draft';
-    $('#home-foot-left').textContent = [last.course, last.code].filter(Boolean).join(' · ');
     $('#shelf-label').textContent = `Your shelf · ${all.length} lecture${all.length > 1 ? 's' : ''}`;
   } else {
     $('#cover-course').textContent = 'No lectures yet';
     $('#cover-date').textContent = 'Record one to begin';
-    $('#home-foot-left').textContent = 'Two tools, one shelf';
   }
-  $('#home-foot-right').textContent = last ? 'Record another' : '';
-  $('#home-foot-right').style.cursor = 'pointer';
   paintShelf(all);
+}
+
+function paintPart() {
+  const host = document.querySelector('#obj-draw .art');
+  if (!host) return;
+  let spec = null;
+  try { spec = JSON.parse(localStorage.getItem('draft.lastPart') || 'null'); } catch (e) {}
+  if (!spec) return;
+  const svg = partSVG(spec, 420, 300);
+  if (!svg) return;
+  host.innerHTML = svg;
+  const dims = $('#sheet-dims');
+  if (dims) dims.textContent = `${spec.L} × ${spec.H} × ${spec.T}`;
 }
 
 function paintShelf(all) {
@@ -98,12 +108,33 @@ function paintShelf(all) {
     const course = [l.course, l.code].filter(Boolean).join(' · ') || 'Lecture';
     const mins = Math.max(1, Math.round((l.duration || 0) / 60));
     return `<div class="shelf-book" data-id="${l.id}">
-      <div class="bk-course">${escapeHtml(course)}</div>
-      <div class="bk-rule"></div>
-      <div class="bk-title">${escapeHtml(l.title || 'Lecture')}</div>
-      <div class="bk-foot">${escapeHtml(fmtShort(l.date))} · ${mins} min</div>
+      <div class="bk-spine"><span>${escapeHtml(l.title || 'Lecture')}</span></div>
+      <div class="bk-face">
+        <div class="bk-course">${escapeHtml(course)}</div>
+        <div class="bk-title">${escapeHtml(l.title || 'Lecture')}</div>
+        <div class="bk-foot">${escapeHtml(fmtShort(l.date))} · ${mins} min</div>
+      </div>
     </div>`;
   }).join('');
+  // Titles have to fit the cover whatever their length: measure the longest word,
+  // then step the size down until that word fits inside the frame.
+  host.querySelectorAll('.bk-title').forEach(t => {
+    const avail = t.clientWidth;
+    if (!avail) return;
+    const words = (t.textContent || '').split(/\s+/).filter(Boolean);
+    let widest = 0;
+    words.forEach(wd => {
+      const probe = document.createElement('span');
+      probe.textContent = wd;
+      probe.style.cssText = 'position:absolute;visibility:hidden;white-space:nowrap;font:inherit;font-size:16px';
+      t.parentElement.appendChild(probe);
+      widest = Math.max(widest, probe.getBoundingClientRect().width);
+      probe.remove();
+    });
+    let size = 16;
+    if (widest > avail) size = Math.max(9, Math.floor((16 * avail) / widest));
+    t.style.fontSize = size + 'px';
+  });
   host.querySelectorAll('.shelf-book').forEach(el => {
     el.addEventListener('click', () => {
       const l = lectures().find(x => x.id === el.dataset.id);
@@ -119,7 +150,7 @@ function fmtShort(d) {
   return isNaN(dt) ? d : dt.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
 }
 paintHome();
-$('#home-foot-right').addEventListener('click', () => { if (lectures().length) show('setup'); });
+paintPart();
 
 /* ---------- setup ---------- */
 const today = () => {

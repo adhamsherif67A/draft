@@ -171,3 +171,56 @@ export function toSTL(geometry) {
   }
   return new Blob([buf], { type: 'model/stl' });
 }
+
+/* A small isometric drawing of the part that was actually built, for the shelf. */
+export function partSVG(spec, w = 420, h = 300) {
+  if (!spec || spec.shape === 'bracket') return null;
+  const { L, H, T, n, d } = spec;
+  const k = Math.min((w * 0.62) / (L + H * 0.9), (h * 0.6) / (T + (L + H) * 0.29));
+  const c30 = Math.cos(Math.PI / 6), s30 = 0.5;
+  const px = (x, y) => (x - y) * c30 * k;
+  const py = (x, y, z) => ((x + y) * s30 - z) * k;
+  const cx = w / 2, cy = h * 0.56;
+  const P = (x, y, z) => `${(cx + px(x, y)).toFixed(1)},${(cy + py(x, y, z)).toFixed(1)}`;
+  const x0 = -L / 2, x1 = L / 2, y0 = -H / 2, y1 = H / 2;
+  const top = [P(x0, y0, T), P(x1, y0, T), P(x1, y1, T), P(x0, y1, T)].join(' ');
+  const left = [P(x0, y0, 0), P(x1, y0, 0), P(x1, y0, T), P(x0, y0, T)].join(' ');
+  const right = [P(x1, y0, 0), P(x1, y1, 0), P(x1, y1, T), P(x1, y0, T)].join(' ');
+  let holes = '';
+  const holePts = [];
+  if (n > 0 && d > 0) {
+    for (let i = 0; i < n; i++) {
+      const hx = x0 + (L * (i + 1)) / (n + 1);
+      const c = P(hx, 0, T).split(',');
+      holePts.push(c);
+      const r = (d / 2) * k;
+      holes += `<ellipse cx="${c[0]}" cy="${c[1]}" rx="${(r * 1.0).toFixed(1)}" ry="${(r * 0.55).toFixed(1)}" fill="#FBF6EE" stroke="#1B2A41" stroke-opacity=".62" stroke-width="1.1"/>`;
+    }
+  }
+  const pt = (x, y, z) => [cx + px(x, y), cy + py(x, y, z)];
+  const dim = (a, b, label, ox, oy, anchor) => {
+    const ax = a[0] + ox, ay = a[1] + oy, bx = b[0] + ox, by = b[1] + oy;
+    const mx = (ax + bx) / 2, my = (ay + by) / 2;
+    return `<line x1="${ax.toFixed(1)}" y1="${ay.toFixed(1)}" x2="${bx.toFixed(1)}" y2="${by.toFixed(1)}" stroke="#1B2A41" stroke-opacity=".34" stroke-width=".9" stroke-dasharray="3 3"/>`
+      + `<text x="${mx.toFixed(1)}" y="${my.toFixed(1)}" font-size="11" fill="#1B2A41" fill-opacity=".74" text-anchor="${anchor}" dominant-baseline="middle" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" letter-spacing=".04em">${label}</text>`;
+  };
+  const Lc = pt(x0, y0, 0), Ld = pt(x1, y0, 0);
+  const Hc = pt(x1, y0, 0), Hd = pt(x1, y1, 0);
+  const Tc = pt(x0, y0, 0), Td = pt(x0, y0, T);
+  let dims = dim(Lc, Ld, `${L}`, -6, 46, 'middle')
+    + dim(Hc, Hd, `${H}`, 32, 6, 'start')
+    + dim(Tc, Td, `${T}`, -22, 0, 'end');
+  if (holePts.length) {
+    const h0 = holePts[0];
+    const lx = Number(h0[0]), ly = Number(h0[1]);
+    dims += `<line x1="${(lx - 2).toFixed(1)}" y1="${(ly - 4).toFixed(1)}" x2="${(lx - 34).toFixed(1)}" y2="${(ly - 44).toFixed(1)}" stroke="#1B2A41" stroke-opacity=".34" stroke-width=".9"/>`
+      + `<text x="${(lx - 37).toFixed(1)}" y="${(ly - 48).toFixed(1)}" font-size="11" fill="#1B2A41" fill-opacity=".74" text-anchor="end" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" letter-spacing=".04em">${n} × Ø${d}</text>`;
+  }
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" role="img" aria-label="Isometric view of the part with its dimensions">
+    <polygon points="${left}" fill="#D9D4C9" stroke="#1B2A41" stroke-opacity=".72" stroke-width="1.2"/>
+    <polygon points="${right}" fill="#C9C4B8" stroke="#1B2A41" stroke-opacity=".72" stroke-width="1.2"/>
+    <polygon points="${top}" fill="#EFEBE3" stroke="#1B2A41" stroke-opacity=".72" stroke-width="1.2"/>
+    ${holes}
+    ${dims}
+  </svg>`;
+}
