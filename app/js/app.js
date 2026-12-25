@@ -199,7 +199,12 @@ function onEngineFail(why) {
     rec.engine = createEngine('local', engineOpts());
     rec.engine.start().catch(() => toast('Microphone not available.'));
   } else {
-    toast('The local recognizer stopped: ' + why);
+    const msg = /fetch|network|load|404|Failed/i.test(String(why))
+      ? 'The speech model could not be loaded. Check the connection, or switch to Google.'
+      : 'The local recognizer stopped: ' + why;
+    toast(msg);
+    const h = $('#rec-hint');
+    if (h) h.textContent = msg;
   }
 }
 

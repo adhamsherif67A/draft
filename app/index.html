@@ -5,6 +5,26 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#FBF6EE">
 <title>Draft</title>
+<script>
+  // Opening this file straight off the disk cannot work: browsers block module
+  // scripts and the microphone on file://. Say so plainly instead of showing a
+  // page that looks alive and does nothing.
+  if (location.protocol === 'file:') {
+    document.addEventListener('DOMContentLoaded', function () {
+      var d = document.createElement('div');
+      d.setAttribute('style', 'position:fixed;inset:0;z-index:9999;background:#FBF6EE;color:#1B2A41;' +
+        'font-family:Georgia,serif;display:flex;align-items:center;justify-content:center;padding:40px;text-align:center');
+      d.innerHTML = '<div style="max-width:520px">' +
+        '<div style="font-size:30px;letter-spacing:-.01em">Draft</div>' +
+        '<p style="font-family:system-ui,sans-serif;font-size:15px;line-height:1.7;color:rgba(27,42,65,.75);margin:22px 0 0">' +
+        'This page has to be opened through the small server that comes with it, not by double-clicking the file. ' +
+        'Browsers block the microphone and the app code on a file opened this way.</p>' +
+        '<p style="font-family:system-ui,sans-serif;font-size:15px;line-height:1.7;color:#1B2A41;margin:18px 0 0">' +
+        'Close this tab, go up one folder, and double-click <b>start.bat</b>.</p></div>';
+      document.body.appendChild(d);
+    });
+  }
+</script>
 <link rel="stylesheet" href="css/draft.css">
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
 <script src="vendor/tess/tesseract.min.js"></script>
