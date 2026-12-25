@@ -26,10 +26,20 @@ export function savePart(spec) {
   // Same part again (same outline and size) updates the existing entry instead of
   // filling the history with duplicates of one sketch.
   const key = signature(spec);
-  const existing = all.find(p => signature(p) === key);
+  // The same drawing traced again gives almost the same size: treat that as the
+  // same part and update it, so a fix to the reader cleans the history instead
+  // of leaving the old, wrong outline sitting next to the new one.
+  const near = all.find(p => {
+    if (!p.L || !p.H) return false;
+    const dl = Math.abs(p.L - spec.L) / Math.max(1, p.L);
+    const dh = Math.abs(p.H - spec.H) / Math.max(1, p.H);
+    return dl < 0.05 && dh < 0.08;
+  });
+  const existing = all.find(p => signature(p) === key) || near;
   if (existing) {
     existing.at = iso;
     existing.L = spec.L; existing.H = spec.H; existing.T = spec.T;
+    existing.profile = spec.profile;
     write(all);
     return existing;
   }

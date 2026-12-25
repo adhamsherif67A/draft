@@ -57,6 +57,27 @@ function dilate(src, w, h, r) {
   return out;
 }
 
+function erode(src, w, h, r) {
+  const out = new Uint8Array(w * h);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const i = y * w + x;
+      if (!src[i]) continue;
+      let keep = 1;
+      for (let dy = -r; dy <= r && keep; dy++) {
+        const yy = y + dy;
+        if (yy < 0 || yy >= h) { keep = 0; break; }
+        for (let dx = -r; dx <= r; dx++) {
+          const xx = x + dx;
+          if (xx < 0 || xx >= w || !src[yy * w + xx]) { keep = 0; break; }
+        }
+      }
+      out[i] = keep;
+    }
+  }
+  return out;
+}
+
 function floodOutside(ink, w, h) {
   const out = new Uint8Array(w * h);
   const stack = [];
@@ -435,15 +456,20 @@ function bandsToPolygon(shape, w, comp) {
       const d1 = Math.hypot(b[0] - a[0], b[1] - a[1]);
       const d2 = Math.hypot(c[0] - b[0], c[1] - b[1]);
       if (d1 < tiny && d2 < tiny) {
-        // keep the corner but put it where the two long edges would meet
-        const vertical = Math.abs(a[0] - b[0]) <= Math.abs(a[1] - b[1]);
-        out.push(vertical ? [a[0], c[1]] : [c[0], a[1]]);
+        const horizontal = Math.abs(a[1] - b[1]) <= Math.abs(a[0] - b[0]);
+        out.push(horizontal ? [a[0], c[1]] : [c[0], a[1]]);
         merged++;
         continue;
       }
       out.push(b);
     }
-    if (merged && out.length >= 4) final = out; else break;
+    // only keep the merge if it leaves the same part: same area, still a simple outline
+    const areaBefore = Math.abs(polygonArea(final));
+    const areaAfter = Math.abs(polygonArea(out));
+    const sane = merged && out.length >= 4
+      && Math.abs(areaAfter - areaBefore) <= areaBefore * 0.06
+      && !selfIntersects(out);
+    if (sane) final = out; else break;
   }
   // no repeated points after merging
   const dedup = [];
@@ -616,8 +642,16 @@ export function traceProfile(img, opts = {}) {
     return { ok: false, mask: cc.toDataURL('image/png'), reason: 'debug' };
   }
 
+  // A stroke lying against the outside of the line leaves a thin sliver that the
+  // flood cannot enter, so the part bulges around it. An opening drops anything
+  // thinner than the opening radius, which is exactly that sliver.
+  let opened = dilate(erode(shape, w, h, closeR + 2), w, h, closeR + 2);
+  // ...and a notch cut into the edge (a stroke pressing into the line) is filled
+  // by a closing of the same size.
+  opened = erode(dilate(opened, w, h, closeR + 4), w, h, closeR + 4);
+
   const total = w * h;
-  const comps = components(shape, w, h).filter(cp => {
+  const comps = components(opened, w, h).filter(cp => {
     const a = cp.area;
     if (a < total * 0.002 || a > total * 0.5) return false;
     if ((cp.maxX - cp.minX) < 12 || (cp.maxY - cp.minY) < 12) return false;
@@ -633,12 +667,12 @@ export function traceProfile(img, opts = {}) {
   for (const { cp } of cands) {
     const cw = cp.maxX - cp.minX, chh = cp.maxY - cp.minY;
     if (cw < w * 0.15 || chh < h * 0.05) continue;
-    const boundary = traceBoundary(shape, w, h, cp);
+    const boundary = traceBoundary(opened, w, h, cp);
     if (boundary.length < 24) continue;
     const drawn = drawnScore(boundary, wall, w, h);
     if (drawn < 0.6) continue;
     // fill any hole inside the part (a label stroke, an arrow) so every row is one run
-    const filled = new Uint8Array(shape);
+    const filled = new Uint8Array(opened);
     const seen = new Uint8Array(w * h);
     const stack = [];
     for (let x = 0; x < w; x++) { stack.push(x, (h - 1) * w + x); }
@@ -677,6 +711,7 @@ export function traceProfile(img, opts = {}) {
     height,
     corners: out.length,
     center: [cx, cy],
+    imgW: w, imgH: h,
     drawn: chosen ? chosen.drawn : 1,
     reason: ''
   };
