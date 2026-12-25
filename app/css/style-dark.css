@@ -1,0 +1,31 @@
+/* Direction A - dark technical: a near-black ground, off-white type, one signal accent.
+   The accent is a cool green because in this app green already means "checked and
+   solid"; it is the one colour that carries meaning rather than decoration. */
+html[data-style="dark"]{
+  --bg:#0E1113; --ink:#E8EAE6; --accent:#3FB98A;
+  --paper:#15191C; --paper-2:#111518;
+  --rule:rgba(232,234,230,.14); --rule-soft:rgba(232,234,230,.08);
+  --muted:rgba(232,234,230,.66); --faint:rgba(232,234,230,.40);
+  --shadow:0 1px 2px rgba(0,0,0,.5), 0 18px 40px -18px rgba(0,0,0,.8);
+  --shadow-lift:0 2px 6px rgba(0,0,0,.6), 0 30px 60px -24px rgba(0,0,0,.9);
+  --radius:3px;
+  --cover-paper:#161A1D; --cover-line:rgba(232,234,230,.16);
+}
+html[data-style="dark"] body{background:#0E1113}
+html[data-style="dark"] #page-ask .ask-examples button{background:#191E22;border-color:rgba(232,234,230,.16)}
+html[data-style="dark"] #page-ask .ask-form input{background:#191E22;border-color:rgba(232,234,230,.16)}
+html[data-style="dark"] #page-ask .ask-form button{background:var(--accent);border-color:var(--accent);color:#08120E}
+
+/* the surfaces that used to carry the old palette follow the direction too */
+html[data-style="dark"] .sheet,
+html[data-style="dark"] #obj-draw,
+html[data-style="dark"] .shelf-book,
+html[data-style="dark"] .cover{background:var(--cover-paper)!important;border-color:var(--cover-line)!important}
+html[data-style="dark"] .sheet h2,
+html[data-style="dark"] .sheet .foot span,
+html[data-style="dark"] .shelf-book .bk-title{color:var(--ink)!important}
+html[data-style="dark"] .sheet .foot,
+html[data-style="dark"] .sheet .foot span,
+html[data-style="dark"] .shelf-book .bk-face{border-color:var(--cover-line)!important}
+html[data-style="dark"] .cover .spine,
+html[data-style="dark"] .shelf-book .bk-spine{background:var(--accent)!important}

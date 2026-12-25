@@ -27,6 +27,16 @@ function applyTheme(t) {
   if (window.__drawTheme) window.__drawTheme(t === 'dark');
 }
 applyTheme(localStorage.getItem('draft.theme') || 'light');
+{
+  const want = new URLSearchParams(location.search).get('style');
+  if (want) {
+    document.documentElement.setAttribute('data-style', want);
+    const l = document.createElement('link');
+    l.rel = 'stylesheet';
+    l.href = 'css/style-' + want + '.css';
+    document.head.appendChild(l);
+  }
+}
 $$('#theme-tgl, [data-theme-btn]').forEach(b => b.addEventListener('click', () => {
   applyTheme(document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark');
 }));
@@ -620,11 +630,13 @@ $('#ask-form').addEventListener('submit', (e) => {
   if (!q) return;
   $('#ask-input').value = '';
   $('#page-ask').classList.add('asked');
+  const rest = $('#ask-rest'); if (rest) rest.style.display = 'none';
   runAsk(q);
 });
 $('#ask-suggest').addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b) return;
   $('#page-ask').classList.add('asked');
+  const rest = $('#ask-rest'); if (rest) rest.style.display = 'none';
   runAsk(b.textContent);
 });
 
