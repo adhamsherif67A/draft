@@ -418,8 +418,22 @@ function loadImage(file) {
   fr.readAsDataURL(file);
 }
 
+// Tesseract is only fetched when a drawing actually needs reading, so it is not
+// part of the first load of the app.
+function loadTesseract() {
+  if (window.Tesseract) return Promise.resolve();
+  return new Promise((res, rej) => {
+    const s = document.createElement('script');
+    s.src = 'vendor/tess/tesseract.min.js';
+    s.onload = res;
+    s.onerror = () => rej(new Error('ocr-unavailable'));
+    document.head.appendChild(s);
+  });
+}
+
 async function getWorker() {
   if (ocrWorker) return ocrWorker;
+  await loadTesseract();
   if (!window.Tesseract) throw new Error('ocr-unavailable');
   ocrWorker = await window.Tesseract.createWorker('eng', 1, {
     workerPath: 'vendor/tess/worker.min.js',

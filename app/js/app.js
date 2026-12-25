@@ -647,6 +647,16 @@ async function runAsk(q) {
   if (pending) pending.remove();
   window.__lastEntry = entry;
   if (btn) btn.disabled = false;
+  try {
+    const { llmStatus } = await import('./llm.js');
+    const st = $('#model-state');
+    const ready = llmStatus().state === 'ready';
+    if (st) {
+      st.classList.toggle('on', ready);
+      const lab = st.querySelector('span');
+      if (lab) lab.textContent = 'on-device model · ' + (ready ? 'on' : 'off');
+    }
+  } catch (e) {}
   if (entry) renderAsk({ ...entry, skipQ: true });
   else renderAsk({ q, none: true, skipQ: true });
 }

@@ -148,7 +148,7 @@ export function renderAsk(entry) {
         `<div class="said">“${esc(entry.lines[0].text.trim())}”</div>` +
         `<div class="src">From the lecture · ${at}${entry.model ? ' · answered on this device' : ''}</div>`;
     } else {
-      aEl.innerHTML = `<div class="t">${body}</div><div class="src">From the lecture · ${at}${entry.failed ? ' · model not running here' : ''}</div>`;
+      aEl.innerHTML = `<div class="t">${body}</div><div class="src">From the lecture · ${at}</div>`;
     }
   }
   log.appendChild(aEl);

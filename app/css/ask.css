@@ -62,3 +62,27 @@ body.dark #page-ask .ask-form button{background:var(--ink);color:var(--bg)}
   #page-ask .ask-form{flex-direction:column}
   #page-ask .ask-form button{min-height:48px}
 }
+/* the model state, kept out of the reading line */
+.model-state{display:flex;align-items:center;gap:6px;font-size:9px;letter-spacing:.14em;text-transform:uppercase;color:var(--faint);margin-top:10px}
+.model-state i{display:block;width:5px;height:5px;border-radius:50%;background:var(--rule)}
+.model-state.on i{background:#2f6b46}
+
+/* ---------- motion that shows what happened, 150-200ms, no bounce ---------- */
+#book-open{transition:opacity .18s ease}
+#page-expl,#page-prob,#page-ask{animation:pageIn .18s ease-out both}
+@keyframes pageIn{from{opacity:0;transform:translateY(3px)}to{opacity:1;transform:none}}
+
+/* ---------- affordances: everything that acts, looks like it acts ---------- */
+.shelf-book,.bookobj,#obj-draw,.sheet,.shelf-new,#draws-new,#shelf-import,button,.btn,label.btn,[role="button"]{cursor:pointer}
+.shelf-book{transition:transform .16s ease,box-shadow .16s ease}
+.shelf-book:hover{transform:translateY(-2px);box-shadow:0 6px 18px rgba(27,42,65,.10)}
+.shelf-book:active{transform:none}
+.bookobj{transition:transform .18s ease}
+.bookobj:hover{transform:translateY(-2px)}
+.shelf-new,#draws-new,#shelf-import{transition:color .16s ease,border-color .16s ease}
+.shelf-new:hover,#draws-new:hover,#shelf-import:hover{color:var(--accent)}
+button:focus-visible,.btn:focus-visible,.shelf-book:focus-visible,.bookobj:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.btn:active{transform:translateY(1px)}
+.btn[disabled],button[disabled]{cursor:default;opacity:.45}
+#mtabs button,#rail button{transition:color .16s ease,border-color .16s ease,background .16s ease}
+#mtabs button:hover,#rail button:hover{color:var(--accent)}
