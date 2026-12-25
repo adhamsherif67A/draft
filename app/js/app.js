@@ -27,6 +27,18 @@ function applyTheme(t) {
   if (window.__drawTheme) window.__drawTheme(t === 'dark');
 }
 applyTheme(localStorage.getItem('draft.theme') || 'light');
+
+// the example drawing is drawn for the light sheet; on the dark sheet it is
+// swapped for a copy drawn in light line-work, or it disappears
+function swapArtwork() {
+  const dark = document.documentElement.getAttribute('data-theme') === 'dark';
+  document.querySelectorAll('img[src*="drawing-example"]').forEach((img) => {
+    if (img.dataset.userPicked === '1') return;
+    img.src = dark ? 'assets/drawing-example-dark.svg' : 'assets/drawing-example.svg';
+  });
+}
+swapArtwork();
+new MutationObserver(swapArtwork).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 {
   const want = new URLSearchParams(location.search).get('style');
   if (want) {

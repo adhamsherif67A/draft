@@ -4,3 +4,5 @@ tools/
 __pycache__/
 *.log
 .DS_Store
+__logos.html
+__logos2.html
