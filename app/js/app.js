@@ -700,3 +700,17 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
 }
 window.__feed = (f32) => rec && rec.engine && rec.engine._feed && rec.engine._feed(f32);
 window.__flush = () => rec && rec.engine && rec.engine._flush && rec.engine._flush();
+
+/* The product name lives in one place: change APP_NAME and the header wordmarks,
+   the page title and the book spines follow. A rename also touches
+   index.html (meta tags, aria-labels, the licence line) and manifest.json. */
+const APP_NAME = 'Draft';
+try {
+  document.title = APP_NAME;
+  document.querySelectorAll('.brand .word').forEach((e) => { e.textContent = APP_NAME; });
+  const bc = document.getElementById('bc-spine');
+  if (bc) bc.textContent = APP_NAME;
+  document.querySelectorAll('[aria-label^="Draft"]').forEach((e) => {
+    e.setAttribute('aria-label', e.getAttribute('aria-label').replace(/^Draft/, APP_NAME));
+  });
+} catch (e) {}
