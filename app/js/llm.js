@@ -21,7 +21,12 @@ function spawn() {
     if (m.type === 'progress') { pct = m.pct; if (onPct) onPct(pct); return; }
     if (m.type === 'ready') { state = 'ready'; device = m.device; return; }
     if (m.type === 'tryfail') { lastError = m.error || ''; return; }
-    if (m.type === 'failed') { state = 'failed'; return; }
+    if (m.type === 'failed') {
+      state = 'failed';
+      for (const [, cb] of waiting) cb({ text: '', failed: true });
+      waiting.clear();
+      return;
+    }
     if (m.type === 'answer') {
       const cb = waiting.get(m.id);
       if (cb) { waiting.delete(m.id); cb(m); }
@@ -54,7 +59,8 @@ export function answerFromLines(question, lines) {
     waiting.set(id, (m) => {
       if (m.failed) { resolve({ text: '', refused: false, failed: true }); return; }
       const text = (m.text || '').trim();
-      resolve({ text, refused: /not in this lecture/i.test(text) || !text });
+      if (!text) { resolve({ text: '', refused: false, failed: true }); return; }
+      resolve({ text, refused: /not in this lecture/i.test(text) });
     });
     w.postMessage({ type: 'ask', id, question, lines: lines.map(l => l.text || l) });
   });

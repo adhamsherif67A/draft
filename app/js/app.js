@@ -619,14 +619,18 @@ $('#ask-form').addEventListener('submit', (e) => {
   const q = $('#ask-input').value.trim();
   if (!q) return;
   $('#ask-input').value = '';
+  $('#page-ask').classList.add('asked');
   runAsk(q);
 });
 $('#ask-suggest').addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b) return;
+  $('#page-ask').classList.add('asked');
   runAsk(b.textContent);
 });
 
 async function runAsk(q) {
+  const btn = $('#ask-form button');
+  if (btn) btn.disabled = true;
   const pending = renderAsk({ q, pending: 'Reading the lecture…' });
   let shown = false;
   const onPct = (pct) => {
@@ -634,9 +638,17 @@ async function runAsk(q) {
     if (!shown) { pending.querySelector('.t').textContent = 'Downloading the on-device model once (about 180 MB). It stays on this device and works offline after.'; shown = true; }
     pending.querySelector('.t').textContent = 'Downloading the on-device model once — ' + pct + '%. It stays on this device and works offline after.';
   };
-  const entry = await ask(q, onPct);
+  let entry = null;
+  try {
+    entry = await ask(q, onPct);
+  } catch (e) {
+    entry = { q, none: true, failed: true, why: (e && e.message) || String(e) };
+  }
   if (pending) pending.remove();
-  if (entry) renderAsk(entry);
+  window.__lastEntry = entry;
+  if (btn) btn.disabled = false;
+  if (entry) renderAsk({ ...entry, skipQ: true });
+  else renderAsk({ q, none: true, skipQ: true });
 }
 
 /* ---------- toast ---------- */

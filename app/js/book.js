@@ -69,10 +69,12 @@ export function mountBook(lec) {
   $('#page-expl').classList.remove('hide-sm');
 
   const kw = keywords(segs, 3);
-  $('#ask-suggest').innerHTML = [
-    'What was this lecture about?',
-    ...kw.slice(0, 2).map(k => `What did he say about ${esc(k)}?`)
-  ].map(q => `<button type="button">${q}</button>`).join('');
+  const chips = [
+    'المحاضرة دي عن ايه؟',
+    'اهم حاجة اتقالت ايه؟',
+    ...kw.slice(0, 2).map(k => 'قال ايه عن «' + esc(k) + '»؟')
+  ];
+  $('#ask-suggest').innerHTML = chips.map(q => `<button type="button">${q}</button>`).join('');
   $('#ask-log').innerHTML = '';
   return { lec, segs };
 }
@@ -100,7 +102,7 @@ export async function ask(q, onPct) {
   const hits = search(idx, q, 3);
   // Nothing close enough in this lecture: say so without waking the model, so
   // it can never fill the gap with something the lecture did not say.
-  if (!hits.length || hits[0].s < 1.1) {
+  if (!hits.length || hits[0].s < 0.45) {
     return { q, none: true, best: hits[0] ? segs[hits[0].i] : null };
   }
   const top = hits.filter(h => h.s >= hits[0].s * 0.45).slice(0, 2).map(h => segs[h.i]);
@@ -108,7 +110,8 @@ export async function ask(q, onPct) {
     // loaded on demand, so a model that cannot start can never stop the page
     const { answerFromLines } = await import('./llm.js');
     const r = await answerFromLines(q, top);
-    if (r.refused) return { q, none: true, best: top[0], model: !r.failed };
+    if (r.failed) return { q, lines: top, failed: true };
+    if (r.refused) return { q, none: true, best: top[0], model: true };
     if (r.text) return { q, lines: top, text: r.text, model: true };
     return { q, lines: top, failed: true };
   } catch (e) {
@@ -119,10 +122,12 @@ export async function ask(q, onPct) {
 export function renderAsk(entry) {
   const log = $('#ask-log');
   if (!log) return;
-  const qEl = document.createElement('div');
-  qEl.className = 'q';
-  qEl.innerHTML = '<b>' + esc(entry.q) + '</b>';
-  log.appendChild(qEl);
+  if (!entry.skipQ) {
+    const qEl = document.createElement('div');
+    qEl.className = 'q';
+    qEl.innerHTML = '<b>' + esc(entry.q) + '</b>';
+    log.appendChild(qEl);
+  }
   const aEl = document.createElement('div');
   aEl.className = 'ask-a';
   if (entry.pending) {
@@ -143,7 +148,7 @@ export function renderAsk(entry) {
         `<div class="said">“${esc(entry.lines[0].text.trim())}”</div>` +
         `<div class="src">From the lecture · ${at}${entry.model ? ' · answered on this device' : ''}</div>`;
     } else {
-      aEl.innerHTML = `<div class="t">${body}</div><div class="src">From the lecture · ${at}${entry.failed ? ' · the on-device model could not start, so this is the lecture’s own words' : ''}</div>`;
+      aEl.innerHTML = `<div class="t">${body}</div><div class="src">From the lecture · ${at}${entry.failed ? ' · model not running here' : ''}</div>`;
     }
   }
   log.appendChild(aEl);
