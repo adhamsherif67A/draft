@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { OrbitControls } from '../vendor/OrbitControls.js';
 import { parseDims, mergeSpecs, describe, toSTL, EXAMPLE } from './geometry.js';
 import { traceProfile, selfIntersects } from './outline.js';
-import { savePart } from './parts.js';
+import { savePart, parts } from './parts.js';
 
 let renderer, scene, camera, controls, group, ground, mesh, edges;
 let typedSpec = null, readSpec = null, shapeOverride = null, unit = 'mm';
@@ -12,6 +12,7 @@ let profile = null;          // { points:[[x,y]...] in px, width, height, corner
 let profileNote = '';        // what the reader did, in plain words
 let refused = '';            // set when the photo cannot be trusted
 let sawPhoto = false;
+let savedL = 0;   // the width of a part reopened from the history
 
 const $ = (s) => document.querySelector(s);
 
@@ -64,6 +65,21 @@ export function initDraw() {
   ro.observe($('#model-stage'));
   resize();
   build();
+
+  // reopening a saved part: its outline and size come back exactly as they were
+  try {
+    const openId = localStorage.getItem('draft.openPart');
+    if (openId) {
+      localStorage.removeItem('draft.openPart');
+      const saved = parts().find(p => p.id === openId);
+      if (saved && saved.profile && saved.profile.length > 2) {
+        profile = { points: saved.profile, width: Math.max(1, Math.max(...saved.profile.map(q => q[0])) - Math.min(...saved.profile.map(q => q[0]))), height: Math.max(1, Math.max(...saved.profile.map(q => q[1])) - Math.min(...saved.profile.map(q => q[1]))), corners: saved.profile.length };
+        savedL = saved.L;
+        profileNote = `Reopened “${saved.name}” — its outline and size are as you saved them.`;
+        recompute();
+      }
+    }
+  } catch (e) { console.warn('reopen', e); }
 
   // typed line
   const input = $('#dims-input');
@@ -256,7 +272,7 @@ function recompute() {
     // A number read off the page only counts if it could be a real part.
     const readSane = Number.isFinite(spec.L) && spec.L >= 5 && spec.L <= 2000;
     const known = src.L === 'typed' || (src.L === 'read' && readSane);
-    const target = known ? spec.L : 100;
+    const target = known ? spec.L : (savedL || 100);
     const k = target / profile.width;
     const pts = profile.points.map(([x, y]) => [x * k, y * k]);
     const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);

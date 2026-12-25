@@ -1,6 +1,7 @@
 import { createEngine, hasGoogle, warmLocal } from './stt.js';
 import { mountBook, ask, renderAsk } from './book.js';
 import { partSVG } from './geometry.js';
+import { parts, renamePart, rangeLabel } from './parts.js';
 import { mmss } from './text.js';
 
 const $ = (s) => document.querySelector(s);
@@ -34,6 +35,7 @@ $$('#theme-tgl, [data-theme-btn]').forEach(b => b.addEventListener('click', () =
 let drawReady = false;
 function show(id) {
   $$('.screen').forEach(s => s.classList.toggle('on', s.id === 'screen-' + id));
+  if (id === 'home' && typeof paintParts === 'function') paintParts();
   window.scrollTo(0, 0);
   if (id === 'draw' && !drawReady) {
     drawReady = true;
@@ -151,6 +153,69 @@ function paintShelf(all) {
   });
 }
 $('#shelf-new') && $('#shelf-new').addEventListener('click', () => show('setup'));
+
+/* ---------- the drawings: saved parts ---------- */
+function paintParts() {
+  const host = $('#parts');
+  const list = parts();
+  const cnt = $('#sheet-parts');
+  const rng = $('#sheet-range');
+  if (cnt) cnt.textContent = list.length ? `${list.length} part${list.length === 1 ? '' : 's'}` : 'No parts yet';
+  if (rng) rng.textContent = rangeLabel(list);
+  if (!host) return;
+  if (!list.length) {
+    host.innerHTML = '<div class="parts-empty">No parts yet. Trace a drawing and download the model, and it lands here with its outline and its size.</div>';
+    return;
+  }
+  host.innerHTML = list.map(p => {
+    const svg = partSVG({ L: p.L, H: p.H, T: p.T, profile: p.profile, shape: 'profile' }, 120, 100) || '';
+    const d = p.date ? new Date(p.date + 'T00:00:00') : null;
+    const when = d && !isNaN(d) ? d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : '';
+    return `<div class="part" data-id="${p.id}">
+      <div class="thumb">${svg}</div>
+      <div class="meta">
+        <div class="nm">${escapeHtml(p.name || 'Part')}</div>
+        <div class="dt">${escapeHtml(when)}</div>
+        <div class="dm">${Math.round(p.L)} × ${Math.round(p.H)} × ${Math.round(p.T)} mm</div>
+      </div>
+      <button class="ren" title="Rename" data-ren="${p.id}">✎</button>
+    </div>`;
+  }).join('');
+
+  host.querySelectorAll('.part').forEach(el => {
+    el.addEventListener('click', (e) => {
+      if (e.target.closest('[data-ren]')) return;
+      localStorage.setItem('draft.openPart', el.dataset.id);
+      show('draw');
+    });
+  });
+  host.querySelectorAll('[data-ren]').forEach(btn => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const row = btn.closest('.part');
+      const nm = row.querySelector('.nm');
+      const p = parts().find(x => x.id === btn.dataset.ren);
+      if (!p || !nm) return;
+      const input = document.createElement('input');
+      input.className = 'nm';
+      input.value = p.name || '';
+      nm.replaceWith(input);
+      input.focus(); input.select();
+      const done = (save) => {
+        if (save) renamePart(p.id, input.value);
+        paintParts();
+      };
+      input.addEventListener('keydown', (ev) => {
+        if (ev.key === 'Enter') done(true);
+        if (ev.key === 'Escape') done(false);
+      });
+      input.addEventListener('blur', () => done(true));
+    });
+  });
+}
+$('#draws-new') && $('#draws-new').addEventListener('click', () => show('draw'));
+paintParts();
+window.addEventListener('focus', paintParts);
 function countIn(course) { return lectures().filter(l => (l.course || '') === (course || '')).length; }
 // The course line sits on one line whatever its length: step the size down until it fits.
 function fitOneLine(el, max, min) {
