@@ -465,6 +465,18 @@ function bandsToPolygon(shape, w, comp) {
     if (out.length >= 4 && out.length < final.length) final = out; else break;
   }
 
+  // A hairline step left in the outline is a mark on the page being read as part
+  // of the part. Refuse rather than hand over a part that is one corner off.
+  const dg = Math.hypot(comp.maxX - comp.minX, comp.maxY - comp.minY);
+  for (let i = 0; i < final.length; i++) {
+    const a = final[(i - 1 + final.length) % final.length], b = final[i], c = final[(i + 1) % final.length];
+    const d1 = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    const d2 = Math.hypot(c[0] - b[0], c[1] - b[1]);
+    if (d1 < dg * 0.07 && d2 < dg * 0.07) {
+      return { ok: false, reason: 'a mark on the outline is being read as part of the part' };
+    }
+  }
+
   const xs = final.map(p => p[0]), ys = final.map(p => p[1]);
   const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys);
   return { ok: true, points: final, minX, maxX, minY, maxY, width: maxX - minX, height: maxY - minY };
@@ -643,6 +655,7 @@ export function traceProfile(img, opts = {}) {
     }
     for (let k = 0; k < filled.length; k++) if (!seen[k] && !filled[k]) filled[k] = 1;
     const p2 = bandsToPolygon(filled, w, cp);
+    if (!p2.ok && p2.reason && p2.reason.indexOf('a mark') === 0) return p2;
     if (p2.ok && p2.points.length >= 4 && p2.points.length <= 24
         && cp.area / ((cw + 1) * (chh + 1)) > 0.2) { poly = p2; chosen = { cp, drawn }; break; }
     if (!poly) poly = p2; // remember the first failure reason

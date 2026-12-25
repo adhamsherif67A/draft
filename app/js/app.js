@@ -73,9 +73,11 @@ function paintHome() {
   const all = lectures();
   const last = all[0];
   if (last) {
-    $('#cover-course').textContent = `${last.course || 'Lecture'} · Lecture ${String(countIn(last.course)).padStart(2, '0')}`;
+    $('#cover-course').textContent = [last.course, last.code].filter(Boolean).join(' · ') || 'Lecture';
+    fitOneLine($('#cover-course'), 8.5, 6);
     const secs = Number(last.duration);
     const mins = Number.isFinite(secs) && secs > 0 ? Math.max(1, Math.round(secs / 60)) : null;
+    if ($('#cover-title')) $('#cover-title').textContent = last.title || 'Lecture';
     $('#cover-date').textContent = [fmtShort(last.date), mins ? mins + ' min' : null].filter(Boolean).join(' · ');
     const term = termOf(last.date);
     if ($('#cover-term')) $('#cover-term').textContent = term;
@@ -84,6 +86,7 @@ function paintHome() {
   } else {
     $('#cover-course').textContent = 'No lectures yet';
     $('#cover-date').textContent = 'Record one to begin';
+    if ($('#cover-title')) $('#cover-title').textContent = 'Lectures';
   }
   paintShelf(all);
 }
@@ -149,6 +152,22 @@ function paintShelf(all) {
 }
 $('#shelf-new') && $('#shelf-new').addEventListener('click', () => show('setup'));
 function countIn(course) { return lectures().filter(l => (l.course || '') === (course || '')).length; }
+// The course line sits on one line whatever its length: step the size down until it fits.
+function fitOneLine(el, max, min) {
+  if (!el) return;
+  el.style.whiteSpace = 'nowrap';
+  el.style.fontSize = max + 'px';
+  let size = max;
+  while (size > min && el.scrollWidth > el.clientWidth + 1) {
+    size -= 0.25;
+    el.style.fontSize = size + 'px';
+  }
+}
+window.addEventListener('resize', () => {
+  const c = $('#cover-course');
+  if (c) fitOneLine(c, 8.5, 6);
+});
+
 function termOf(d) {
   const dt = d ? new Date(d + 'T00:00:00') : new Date();
   if (isNaN(dt)) return 'Fall 2026';
