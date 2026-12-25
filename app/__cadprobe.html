@@ -1,0 +1,20 @@
+<!doctype html><meta charset="utf-8"><body><pre id="o"></pre>
+<script type="module">
+const o = document.getElementById('o');
+let last = '';
+const log = (s) => { o.textContent = s; };
+try {
+  const w = new Worker(new URL('./js/cad-worker.js', import.meta.url), { type: 'module' });
+  w.onmessage = (e) => {
+    const m = e.data || {};
+    if (m.type === 'progress') { log('download ' + Math.round((m.bytes||0)/1e6) + ' of ' + Math.round((m.total||0)/1e6) + ' MB (' + m.pct + '%)'); return; }
+    if (m.type === 'token') { last += m.text; log('writing… ' + last.slice(-160)); return; }
+    if (m.type === 'answer') { window.__answer = m; log('ANSWER ok=' + !m.failed + ' len=' + (m.text||'').length); window.__done = true; return; }
+    if (m.type === 'failed') { window.__answer = m; log('FAILED ' + m.message); window.__done = true; return; }
+    if (m.type === 'ready') { log('ready'); w.postMessage({ type: 'write', prompt: 'Write OpenSCAD code for a plate 80 by 40 by 6 with four 5 mm holes in the corners. Code only.', maxTokens: 300 }); return; }
+    log(m.type);
+  };
+  w.onerror = (e) => { log('WORKER ERROR ' + (e && e.message)); window.__done = true; };
+  w.postMessage({ type: 'load' });
+} catch (e) { log('THROW ' + e.message); window.__done = true; }
+</script>

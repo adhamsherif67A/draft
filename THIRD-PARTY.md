@@ -11,3 +11,5 @@ Bundled third-party components:
 - tesseract.js (app/vendor/tess) - Apache-2.0
 
 Model weights are downloaded at run time and are not part of this repository.
+- fflate (app/vendor/import) - MIT - unzips .docx and .pptx in the page
+- pdf.js (app/vendor/import) - Apache-2.0 - reads the text layer of a PDF

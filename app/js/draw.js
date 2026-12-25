@@ -17,6 +17,10 @@ let savedL = 0;   // the width of a part reopened from the history
 const $ = (s) => document.querySelector(s);
 
 export function initDraw() {
+  const go = $('#cad-go');
+  if (go) go.addEventListener('click', runDescribe);
+  const desc = $('#cad-desc');
+  if (desc) desc.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); runDescribe(); } });
   const canvas = $('#gl');
   renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
@@ -206,6 +210,54 @@ function makeShape(spec) {
     }
   }
   return shape;
+}
+
+// Show a part that came from somewhere other than the trace (OpenSCAD code).
+function showGeometry(geo) {
+  if (mesh) { group.remove(mesh); mesh.geometry.dispose(); mesh = null; }
+  if (edges) { group.remove(edges); edges.geometry.dispose(); edges = null; }
+  const mat = new THREE.MeshStandardMaterial({
+    color: dark ? 0x3a3a3e : 0xe9e5dd, roughness: 0.52, metalness: 0.05,
+    polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1
+  });
+  mesh = new THREE.Mesh(geo, mat);
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  group.add(mesh);
+  const em = new THREE.LineBasicMaterial({ color: dark ? 0xEDE6DA : 0x1B2A41, transparent: true, opacity: 0.62 });
+  edges = new THREE.LineSegments(new THREE.EdgesGeometry(geo, 24), em);
+  group.add(edges);
+  frame();
+}
+
+async function runDescribe() {
+  const input = $('#cad-desc');
+  const status = $('#cad-status');
+  const desc = (input && input.value || '').trim();
+  if (!desc) { if (status) status.textContent = 'Say what the part is first.'; return; }
+  const say = (t, ok) => { if (status) { status.textContent = t; status.classList.toggle('ok', !!ok); } };
+  try {
+    const { startCAD, writePart } = await import('./cad.js');
+    say('Getting the CAD model ready — the first time it downloads about 1.9 GB once, then it stays on this device.');
+    startCAD((p) => {
+      if (p.phase === 'failed') say(p.message);
+      else if (p.phase === 'starting') say('Model downloaded. Starting it…');
+      else if (p.pct != null) say('Downloading the CAD model once — ' + p.pct + '%. It stays on this device after that.');
+    });
+    const w = await writePart(desc, () => say('Writing the part…'));
+    if (!w.ok) { say('No part: ' + w.reason); return; }
+    say('Building the part and checking it…');
+    const { buildFromScad } = await import('./scad.js');
+    const asked = typedSpec && Number.isFinite(typedSpec.L)
+      ? { L: typedSpec.L, H: typedSpec.H, T: typedSpec.T } : {};
+    const r = await buildFromScad(w.code, asked);
+    if (!r.ok) { say('No part: ' + r.problems[0]); return; }
+    showGeometry(r.geometry);
+    say('Built from your description: ' + fmt(r.size.L) + ' × ' + fmt(r.size.H) + ' × ' + fmt(r.size.T) +
+        ' mm, closed and checked. ' + r.ms + ' ms to build.', true);
+  } catch (e) {
+    say('No part: ' + ((e && e.message) || e));
+  }
 }
 
 function build() {

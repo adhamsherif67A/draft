@@ -154,6 +154,49 @@ function paintShelf(all) {
 }
 $('#shelf-new') && $('#shelf-new').addEventListener('click', () => show('setup'));
 
+/* ---------- a lecture that arrives as a file ---------- */
+async function importLecture(file) {
+  const note = $('#import-note');
+  const say = (t, ok) => { if (note) { note.textContent = t; note.classList.toggle('ok', !!ok); } };
+  say('Reading ' + file.name + '…');
+  try {
+    const imp = await import('./import.js');
+    const doc = imp.isAudio(file)
+      ? await imp.transcribeFile(file, say)
+      : await imp.readDocument(file);
+    const segments = imp.toSegments(doc);
+    if (!segments.length) throw new Error('nothing readable in that file');
+    const lec = {
+      id: 'lec-' + Date.now(),
+      title: file.name.replace(/\.[^.]+$/, ''),
+      course: '', code: '',
+      date: new Date().toISOString().slice(0, 10),
+      lang: 'en',
+      duration: doc.secs || 0,
+      segments,
+      source: file.name,
+      createdAt: Date.now()
+    };
+    saveLecture(lec);
+    paintHome();
+    openBook(lec);
+    say(segments.length + ' lines read from ' + file.name + '.', true);
+  } catch (e) {
+    say('Could not read ' + file.name + ': ' + ((e && e.message) || e));
+  }
+}
+
+const importBtn = $('#shelf-import');
+const importInput = $('#import-file');
+if (importBtn && importInput) {
+  importBtn.addEventListener('click', () => importInput.click());
+  importInput.addEventListener('change', () => {
+    const f = importInput.files && importInput.files[0];
+    importInput.value = '';
+    if (f) importLecture(f);
+  });
+}
+
 /* ---------- the drawings: saved parts ---------- */
 function paintParts() {
   const host = $('#parts');

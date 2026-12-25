@@ -132,11 +132,12 @@ export function renderAsk(entry) {
     return aEl;
   }
   if (entry.none) {
-    aEl.innerHTML = `<div class="t none">This lecture doesn't cover that.${entry.best ? ' The closest thing said was at ' + mmss(entry.best.t0) + '.' : ''}</div>
+    aEl.innerHTML = `<div class="t none">This lecture doesn't cover that.${entry.best ? ' The closest thing said was at ' + (entry.best.src || mmss(entry.best.t0)) + '.' : ''}</div>
       <div class="src">From the lecture only</div>`;
   } else {
     const body = entry.lines.map(l => esc(l.text.trim())).join(' ');
-    const at = entry.lines[0] ? mmss(entry.lines[0].t0) : '';
+    const first = entry.lines[0];
+    const at = first ? (first.src || mmss(first.t0)) : '';
     if (entry.text) {
       aEl.innerHTML = `<div class="t">${esc(entry.text)}</div>` +
         `<div class="said">“${esc(entry.lines[0].text.trim())}”</div>` +
