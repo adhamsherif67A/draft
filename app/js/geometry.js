@@ -174,7 +174,9 @@ export function toSTL(geometry) {
 
 /* A small isometric drawing of the part that was actually built, for the shelf. */
 export function partSVG(spec, w = 420, h = 300) {
-  if (!spec || spec.shape === 'bracket') return null;
+  if (!spec) return null;
+  if (spec.profile && spec.profile.length > 2) return profileSVG(spec, w, h);
+  if (spec.shape === 'bracket') return null;
   const { L, H, T, n, d } = spec;
   const k = Math.min((w * 0.62) / (L + H * 0.9), (h * 0.6) / (T + (L + H) * 0.29));
   const c30 = Math.cos(Math.PI / 6), s30 = 0.5;
@@ -207,8 +209,7 @@ export function partSVG(spec, w = 420, h = 300) {
   const Lc = pt(x0, y0, 0), Ld = pt(x1, y0, 0);
   const Hc = pt(x1, y0, 0), Hd = pt(x1, y1, 0);
   const Tc = pt(x0, y0, 0), Td = pt(x0, y0, T);
-  let dims = dim(Lc, Ld, `${L}`, -6, 46, 'middle')
-    + dim(Hc, Hd, `${H}`, 32, 6, 'start')
+  let dims = dim(Hc, Hd, `${H}`, 32, 6, 'start')
     + dim(Tc, Td, `${T}`, -22, 0, 'end');
   if (holePts.length) {
     const h0 = holePts[0];
@@ -221,6 +222,50 @@ export function partSVG(spec, w = 420, h = 300) {
     <polygon points="${right}" fill="#C9C4B8" stroke="#1B2A41" stroke-opacity=".72" stroke-width="1.2"/>
     <polygon points="${top}" fill="#EFEBE3" stroke="#1B2A41" stroke-opacity=".72" stroke-width="1.2"/>
     ${holes}
+    ${dims}
+  </svg>`;
+}
+
+// The same isometric the plate gets, but for whatever outline was traced.
+function profileSVG(spec, w, h) {
+  const pts = spec.profile;
+  const T = Math.max(0.5, Number(spec.T) || 1);
+  const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
+  const minX = Math.min(...xs), maxX = Math.max(...xs);
+  const minY = Math.min(...ys), maxY = Math.max(...ys);
+  const L = maxX - minX, H = maxY - minY;
+  if (!(L > 0 && H > 0)) return null;
+  const k = Math.min((w * 0.58) / (L + H * 0.9), (h * 0.5) / (T + (L + H) * 0.29));
+  const c30 = Math.cos(Math.PI / 6), s30 = 0.5;
+  const cx = w / 2, cy = h * 0.58;
+  const mx = (minX + maxX) / 2, my = (minY + maxY) / 2;
+  const P = (x, y, z) => [cx + ((x - mx) - (y - my)) * c30 * k, cy + (((x - mx) + (y - my)) * s30 - z) * k];
+  const fmtP = (p) => `${p[0].toFixed(1)},${p[1].toFixed(1)}`;
+  const top = pts.map(([x, y]) => fmtP(P(x, y, T))).join(' ');
+  const walls = [];
+  for (let i = 0; i < pts.length; i++) {
+    const [x1, y1] = pts[i], [x2, y2] = pts[(i + 1) % pts.length];
+    const dx = x2 - x1, dy = y2 - y1;
+    if (dy - dx <= 0) continue; // this face turns away from the viewer
+    walls.push({ depth: (x1 + x2 + y1 + y2) / 2, pts: [P(x1, y1, 0), P(x2, y2, 0), P(x2, y2, T), P(x1, y1, T)] });
+  }
+  walls.sort((a, b) => a.depth - b.depth);
+  const wallSvg = walls.map((wl, i) => `<polygon points="${wl.pts.map(fmtP).join(' ')}" fill="${i % 2 ? '#CFCABE' : '#D8D3C8'}" stroke="#1B2A41" stroke-opacity=".62" stroke-width="1.1"/>`).join('');
+  const dim = (a, b, label, ox, oy, anchor) => {
+    const ax = a[0] + ox, ay = a[1] + oy, bx = b[0] + ox, by = b[1] + oy;
+    const mxp = (ax + bx) / 2, myp = (ay + by) / 2;
+    return `<line x1="${ax.toFixed(1)}" y1="${ay.toFixed(1)}" x2="${bx.toFixed(1)}" y2="${by.toFixed(1)}" stroke="#1B2A41" stroke-opacity=".34" stroke-width=".9" stroke-dasharray="3 3"/>`
+      + `<text x="${mxp.toFixed(1)}" y="${myp.toFixed(1)}" font-size="11" fill="#1B2A41" fill-opacity=".74" text-anchor="${anchor}" dominant-baseline="middle" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" letter-spacing=".04em">${label}</text>`;
+  };
+  // overall size, on the two edges that are actually visible
+  const bottomLeft = P(minX, maxY, 0), bottomRight = P(maxX, maxY, 0);
+  const rightTop = P(maxX, minY, 0);
+  const dims = dim(bottomLeft, bottomRight, `${Math.round(L)}`, 0, 24, 'middle')
+    + dim(rightTop, bottomRight, `${Math.round(H)}`, 26, 0, 'start')
+    + dim(P(minX, minY, 0), P(minX, minY, T), `${Math.round(T)}`, -18, 0, 'end');
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" role="img" aria-label="The part built from the drawing">
+    ${wallSvg}
+    <polygon points="${top}" fill="#EFEBE3" stroke="#1B2A41" stroke-opacity=".72" stroke-width="1.2"/>
     ${dims}
   </svg>`;
 }

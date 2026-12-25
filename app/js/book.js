@@ -15,7 +15,8 @@ export function mountBook(lec) {
   const code = lec.code || '';
   const tag = [course, code].filter(Boolean).join(' · ');
   const dateStr = fmtDate(lec.date);
-  const mins = Math.max(1, Math.round((lec.duration || 0) / 60));
+  const secs = Number(lec.duration);
+  const mins = Number.isFinite(secs) && secs > 0 ? Math.max(1, Math.round(secs / 60)) : null;
 
   $('#bc-title').textContent = lec.title || 'Lecture';
   $('#bc-sub').textContent = 'Kept as a book.';
@@ -31,7 +32,7 @@ export function mountBook(lec) {
   $('#run-right').textContent = 'Problems · ' + (code || course);
   $('#run-ask').textContent = 'Ask · ' + (code || course);
   $('#rail-mark').textContent = 'Fall 2026';
-  $('#rail-meta').innerHTML = `Recorded · ${mins} min<br>${esc(tag)}<br>${esc(dateStr)}`;
+  $('#rail-meta').innerHTML = `Recorded · ${mins ? mins + ' min' : 'length unknown'}<br>${esc(tag)}<br>${esc(dateStr)}`;
 
   const { explanation, problems, rest } = chapterize(segs);
 

@@ -382,7 +382,8 @@ html[data-theme="dark"] .theme-tgl .dot::after{opacity:0}
   .draw .lede{font-size:14px;margin-bottom:22px}
   .panels{grid-template-columns:1fr;gap:14px}
   .panel{height:auto;min-height:0}
-  .panel .stage{height:300px}
+  /* flex:1 collapses to zero inside an auto-height column: give the stage a real size */
+  .panel .stage{flex:0 0 auto;height:clamp(260px,46vh,380px);min-height:260px}
   .panels{align-items:start}
   .dims{grid-template-columns:1fr;gap:16px}
   .draw-foot{flex-direction:column;align-items:stretch}

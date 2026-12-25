@@ -1,11 +1,14 @@
 import * as THREE from 'three';
 import { OrbitControls } from '../vendor/OrbitControls.js';
 import { parseDims, mergeSpecs, describe, toSTL, EXAMPLE } from './geometry.js';
+import { traceProfile } from './outline.js';
 
 let renderer, scene, camera, controls, group, ground, mesh, edges;
 let typedSpec = null, readSpec = null, shapeOverride = null, unit = 'mm';
 let spec = { ...EXAMPLE, from: { L: 'example', H: 'example', T: 'example', n: 'example', d: 'example' } };
 let ocrWorker = null, lastImage = null, dark = false;
+let profile = null;          // { points:[[x,y]...] in px, width, height, corners }
+let profileNote = '';        // what the reader did, in plain words
 
 const $ = (s) => document.querySelector(s);
 
@@ -77,6 +80,7 @@ export function initDraw() {
     const b = e.target.closest('button'); if (!b) return;
     [...$('#shape-seg').children].forEach(x => x.classList.toggle('on', x === b));
     shapeOverride = b.dataset.shape;
+    profile = null;
     recompute();
   });
 
@@ -141,6 +145,14 @@ function makeShape(spec) {
   const { L, H, T, n, d } = spec;
   const shape = new THREE.Shape();
   const hx = L / 2, hy = H / 2;
+  if (spec.profile && spec.profile.length > 2) {
+    spec.profile.forEach(([x, y], i) => (i ? shape.lineTo(x, y) : shape.moveTo(x, y)));
+    shape.closePath();
+    if (n > 0 && d > 0) {
+      // holes only make sense on a plain outline, so keep them off a traced profile
+    }
+    return shape;
+  }
   if (spec.shape === 'bracket') {
     const t = Math.min(T, Math.min(L, H) * 0.6);
     shape.moveTo(-hx, -hy);
@@ -206,7 +218,25 @@ function build() {
 
 function recompute() {
   spec = mergeSpecs({ typed: typedSpec, read: readSpec, shape: shapeOverride });
-  try { localStorage.setItem('draft.lastPart', JSON.stringify({ L: spec.L, H: spec.H, T: spec.T, n: spec.n, d: spec.d, shape: spec.shape })); } catch (e) {}
+  if (profile && profile.points.length > 2) {
+    // Real numbers set the scale; without them the longest side is an assumption.
+    const src = spec.from || {};
+    const known = src.L === 'typed' || src.L === 'read';
+    const target = known ? spec.L : 100;
+    const k = target / profile.width;
+    const pts = profile.points.map(([x, y]) => [x * k, y * k]);
+    const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
+    spec.profile = pts;
+    spec.shape = 'profile';
+    spec.L = Math.round(Math.max(...xs) - Math.min(...xs));
+    spec.H = Math.round(Math.max(...ys) - Math.min(...ys));
+    profileNote = known
+      ? `Profile read from the photo: ${profile.corners} corners, scaled by your ${spec.L} mm.`
+      : `Profile read from the photo: ${profile.corners} corners. No length on the drawing, so it is shown at ${spec.L} mm wide — type the real length and it rescales.`;
+  } else {
+    profileNote = '';
+  }
+  try { localStorage.setItem('draft.lastPart', JSON.stringify({ L: spec.L, H: spec.H, T: spec.T, n: spec.n, d: spec.d, shape: spec.shape, profile: spec.profile || null })); } catch (e) {}
   build();
   updateCaption();
 }
@@ -226,8 +256,8 @@ function updateCaption() {
     if (bySrc.typed.length) bits.push('from your line: ' + bySrc.typed.join(', '));
     if (bySrc.read.length) bits.push('read from the drawing: ' + bySrc.read.join(', '));
     if (bySrc.example.length) bits.push('example values: ' + bySrc.example.join(', '));
-    note.textContent = bits.join(' · ');
-    note.classList.toggle('ok', bySrc.typed.length > 0 || bySrc.read.length > 0);
+    note.textContent = profileNote ? (profileNote + (bits.length ? ' · ' + bits.join(' · ') : '')) : bits.join(' · ');
+    note.classList.toggle('ok', !!profileNote || bySrc.typed.length > 0 || bySrc.read.length > 0);
   }
 }
 
@@ -241,6 +271,12 @@ function loadImage(file) {
     img.src = lastImage;
     $('#dropzone').style.display = 'none';
     $('#draw-src').textContent = 'Photo · ' + (file.name || 'camera').slice(0, 22);
+    const trace = () => {
+      try { profile = traceProfile(img); } catch (e) { profile = null; console.warn('outline', e); }
+      recompute();
+    };
+    if (img.complete && img.naturalWidth) trace();
+    else img.onload = trace;
     runOCR();
   };
   fr.readAsDataURL(file);
@@ -259,6 +295,23 @@ async function getWorker() {
   return ocrWorker;
 }
 
+// Dimension numbers are small on a photographed page; give the reader a bigger,
+// flatter copy before it looks for them.
+function prepForOCR(src) {
+  const img = $('#draw-img');
+  const nw = img.naturalWidth || img.width || 800;
+  const nh = img.naturalHeight || img.height || 600;
+  const s = Math.min(2.4, 1600 / Math.max(nw, nh));
+  const c = document.createElement('canvas');
+  c.width = Math.round(nw * s); c.height = Math.round(nh * s);
+  const ctx = c.getContext('2d');
+  try { ctx.filter = 'grayscale(1) contrast(1.55) brightness(1.06)'; } catch (e) {}
+  ctx.drawImage(img, 0, 0, c.width, c.height);
+  try { return c.toDataURL('image/png'); } catch (e) { return src; }
+}
+
+function say(msg) { return profileNote ? profileNote + ' ' + msg : msg; }
+
 async function runOCR() {
   if (!lastImage) return;
   const note = $('#read-note');
@@ -266,22 +319,23 @@ async function runOCR() {
   note.classList.remove('ok');
   try {
     const w = await getWorker();
-    const { data } = await w.recognize(lastImage);
+    try { await w.setParameters({ tessedit_pageseg_mode: '11' }); } catch (e) {}
+    const { data } = await w.recognize(prepForOCR(lastImage));
     const text = (data.text || '').replace(/\n/g, ' ');
     const parsed = parseDims(text, 'mm');
     const found = ['L', 'H', 'T', 'd'].filter(k => parsed.got && parsed.got[k]);
     if (!found.length) {
       readSpec = null;
-      note.textContent = 'No numbers could be read off this drawing — type them below and the model follows you.';
+      note.textContent = say('No numbers could be read off this drawing — type them below and the model follows you.');
       recompute();
       return;
     }
     readSpec = parsed;
     recompute();
     note.classList.add('ok');
-    note.textContent = 'Read from the drawing: ' + found.map(k => ({ L: 'length', H: 'height', T: 'thickness', d: 'hole Ø' }[k]) + ' ' + parsed[k]).join(', ') + ' — type anything to correct it.';
+    note.textContent = say('Read from the drawing: ' + found.map(k => ({ L: 'length', H: 'height', T: 'thickness', d: 'hole Ø' }[k]) + ' ' + parsed[k]).join(', ') + ' — type anything to correct it.');
   } catch (e) {
-    note.textContent = 'Could not read the drawing here — type the numbers and it still builds.';
+    note.textContent = say('Could not read the drawing here — type the numbers and it still builds.');
     console.warn('ocr', e);
   }
 }

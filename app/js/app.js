@@ -74,7 +74,11 @@ function paintHome() {
   const last = all[0];
   if (last) {
     $('#cover-course').textContent = `${last.course || 'Lecture'} · Lecture ${String(countIn(last.course)).padStart(2, '0')}`;
-    $('#cover-date').textContent = fmtShort(last.date);
+    const secs = Number(last.duration);
+    const mins = Number.isFinite(secs) && secs > 0 ? Math.max(1, Math.round(secs / 60)) : null;
+    $('#cover-date').textContent = [fmtShort(last.date), mins ? mins + ' min' : null].filter(Boolean).join(' · ');
+    const term = termOf(last.date);
+    if ($('#cover-term')) $('#cover-term').textContent = term;
     $('#cover-spine').textContent = last.course || 'Draft';
     $('#shelf-label').textContent = `Your shelf · ${all.length} lecture${all.length > 1 ? 's' : ''}`;
   } else {
@@ -106,13 +110,14 @@ function paintShelf(all) {
   }
   host.innerHTML = all.slice(0, 12).map(l => {
     const course = [l.course, l.code].filter(Boolean).join(' · ') || 'Lecture';
-    const mins = Math.max(1, Math.round((l.duration || 0) / 60));
+    const secs = Number(l.duration);
+    const mins = Number.isFinite(secs) && secs > 0 ? Math.max(1, Math.round(secs / 60)) : null;
     return `<div class="shelf-book" data-id="${l.id}">
       <div class="bk-spine"><span>${escapeHtml(l.title || 'Lecture')}</span></div>
       <div class="bk-face">
         <div class="bk-course">${escapeHtml(course)}</div>
         <div class="bk-title">${escapeHtml(l.title || 'Lecture')}</div>
-        <div class="bk-foot">${escapeHtml(fmtShort(l.date))} · ${mins} min</div>
+        <div class="bk-foot">${escapeHtml([fmtShort(l.date), mins ? mins + ' min' : 'length unknown'].filter(Boolean).join(' · '))}</div>
       </div>
     </div>`;
   }).join('');
@@ -144,6 +149,13 @@ function paintShelf(all) {
 }
 $('#shelf-new') && $('#shelf-new').addEventListener('click', () => show('setup'));
 function countIn(course) { return lectures().filter(l => (l.course || '') === (course || '')).length; }
+function termOf(d) {
+  const dt = d ? new Date(d + 'T00:00:00') : new Date();
+  if (isNaN(dt)) return 'Fall 2026';
+  const m = dt.getMonth() + 1;
+  const season = (m >= 9 || m === 1) ? 'Fall' : (m >= 2 && m <= 6) ? 'Spring' : 'Summer';
+  return `${season} ${dt.getFullYear()}`;
+}
 function fmtShort(d) {
   if (!d) return '';
   const dt = new Date(d + 'T00:00:00');
