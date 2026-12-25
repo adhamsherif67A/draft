@@ -287,7 +287,7 @@ html[data-theme="dark"] .theme-tgl .dot::after{opacity:0}
 .panel .ph span{font-size:8.5px;letter-spacing:.22em;text-transform:uppercase;color:var(--faint)}
 .panel .stage{flex:1;position:relative;display:flex;align-items:center;justify-content:center;overflow:hidden;padding:clamp(12px,2vw,26px)}
 .panel .stage img{max-width:100%;max-height:100%;object-fit:contain;box-shadow:0 10px 30px -14px rgba(27,42,65,.4)}
-.panel .stage canvas{width:100%!important;height:100%!important;display:block}
+.panel .stage canvas{display:block;max-width:100%;max-height:100%}
 .cap{display:flex;justify-content:space-between;gap:12px;font-size:12px;color:var(--muted);margin-bottom:clamp(12px,2vh,20px);padding:0 2px}
 .cap b{color:var(--ink);font-weight:500}
 .dropzone{
@@ -380,6 +380,8 @@ html[data-theme="dark"] .theme-tgl .dot::after{opacity:0}
   .draw .lede{font-size:14px;margin-bottom:22px}
   .panels{grid-template-columns:1fr;gap:14px}
   .panel{min-height:240px}
+  .panel .stage{max-height:320px}
+  .panels{align-items:start}
   .dims{grid-template-columns:1fr;gap:16px}
   .draw-foot{flex-direction:column;align-items:stretch}
   .draw-foot .btn{width:100%}

@@ -113,8 +113,10 @@ export function initDraw() {
 function resize() {
   const el = $('#model-stage');
   if (!el) return;
-  const w = el.clientWidth || 400, h = el.clientHeight || 300;
-  renderer.setSize(w, h, false);
+  let w = el.clientWidth, h = el.clientHeight;
+  if (w < 8 || h < 8) { const r = el.getBoundingClientRect(); w = Math.round(r.width) || 400; h = Math.round(r.height) || 300; }
+  renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+  renderer.setSize(w, h, true);
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
   frame();
