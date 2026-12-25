@@ -1,5 +1,5 @@
 /* ---------- ask: a screen you can understand at a glance ---------- */
-#page-ask{min-height:0}
+#page-ask{min-height:0;position:relative}
 #page-ask .ask-lede{font-size:14px;line-height:1.7;color:var(--muted);margin:-6px 0 22px;max-width:60ch}
 #page-ask .ask{min-height:0;height:auto;max-width:860px;display:flex;flex-direction:column}
 
@@ -93,3 +93,22 @@ html[data-theme="dark"] #page-ask .ask-form input{
 html[data-theme="dark"] #page-ask .ask-form input::placeholder{color:var(--faint)}
 html[data-theme="dark"] #page-ask .ask-form button{background:var(--accent);border-color:var(--accent);color:#fff}
 html[data-theme="dark"] #page-ask .ask-form button:hover{background:#D9531A;border-color:#D9531A}
+
+/* the right page: what this notebook holds, and what an answer used */
+#page-ask .ask-side{
+  position:absolute;left:50%;top:clamp(22px,3.4vw,48px);bottom:clamp(22px,3.4vw,48px);
+  width:calc(50% - clamp(20px,3.2vw,44px));padding-left:clamp(16px,2.4vw,30px);
+  border-left:1px solid var(--rule-soft);display:flex;flex-direction:column;gap:12px
+}
+#page-ask .side-h{display:flex;justify-content:space-between;align-items:baseline;
+  font-size:8.5px;letter-spacing:.2em;text-transform:uppercase;color:var(--faint);
+  padding-bottom:10px;border-bottom:1px solid var(--rule-soft)}
+#page-ask .ask-src{display:flex;flex-direction:column;gap:8px}
+#page-ask .src{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border:1px solid var(--cover-line);
+  background:var(--cover-paper);border-radius:2px}
+#page-ask .src.used{border-color:var(--accent)}
+#page-ask .src .k{font-family:"IBM Plex Mono",monospace;font-size:8px;letter-spacing:.14em;color:var(--accent);padding-top:2px;flex:0 0 auto}
+#page-ask .src .t{font-size:12.5px;line-height:1.35;color:var(--ink);min-width:0}
+#page-ask .src .m{font-family:"IBM Plex Mono",monospace;font-size:8.5px;letter-spacing:.1em;color:var(--faint);margin-top:3px}
+#page-ask .side-note{margin:auto 0 0;font-size:11px;line-height:1.5;color:var(--faint)}
+@media (max-width:820px){#page-ask .ask-side{position:static;width:auto;border-left:0;padding-left:0;border-top:1px solid var(--rule-soft);padding-top:16px;margin-top:18px}}

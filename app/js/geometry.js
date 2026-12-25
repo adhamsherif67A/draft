@@ -146,7 +146,7 @@ export function toSTL(geometry) {
   const tris = pos.length / 9;
   const buf = new ArrayBuffer(84 + tris * 50);
   const dv = new DataView(buf);
-  const head = 'Draft - extruded part - mm';
+  const head = 'Datum - extruded part - mm';
   for (let i = 0; i < 80; i++) dv.setUint8(i, i < head.length ? head.charCodeAt(i) : 32);
   dv.setUint32(80, tris, true);
   let o = 84;

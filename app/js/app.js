@@ -105,7 +105,7 @@ function paintHome() {
     $('#cover-date').textContent = [fmtShort(last.date), mins ? mins + ' min' : null].filter(Boolean).join(' · ');
     const term = termOf(last.date);
     if ($('#cover-term')) $('#cover-term').textContent = term;
-    $('#cover-spine').textContent = last.course || 'Draft';
+    $('#cover-spine').textContent = last.course || 'Datum';
     $('#shelf-label').textContent = `Your shelf · ${all.length} lecture${all.length > 1 ? 's' : ''}`;
   } else {
     $('#cover-course').textContent = 'No lectures yet';
@@ -606,6 +606,7 @@ async function finishRecording() {
 /* ---------- book ---------- */
 function openBook(lec) {
   mountBook(lec);
+  renderSources(lec);
   $('#book-closed').style.display = 'flex';
   $('#book-open').style.display = 'none';
   $('#book-hdr-label').textContent = [lec.course, lec.code].filter(Boolean).join(' · ');
@@ -704,13 +705,32 @@ window.__flush = () => rec && rec.engine && rec.engine._flush && rec.engine._flu
 /* The product name lives in one place: change APP_NAME and the header wordmarks,
    the page title and the book spines follow. A rename also touches
    index.html (meta tags, aria-labels, the licence line) and manifest.json. */
-const APP_NAME = 'Draft';
+const APP_NAME = 'Datum';
 try {
   document.title = APP_NAME;
   document.querySelectorAll('.brand .word').forEach((e) => { e.textContent = APP_NAME; });
   const bc = document.getElementById('bc-spine');
   if (bc) bc.textContent = APP_NAME;
-  document.querySelectorAll('[aria-label^="Draft"]').forEach((e) => {
-    e.setAttribute('aria-label', e.getAttribute('aria-label').replace(/^Draft/, APP_NAME));
+  document.querySelectorAll('[aria-label^="Datum"]').forEach((e) => {
+    e.setAttribute('aria-label', e.getAttribute('aria-label').replace(/^Datum/, APP_NAME));
   });
 } catch (e) {}
+
+/* The right page of the ask screen: the sources this notebook holds.
+   One lecture today; the notebook model takes any number. */
+function renderSources(lec) {
+  const box = document.querySelector('#ask-sources');
+  const n = document.querySelector('#ask-side-n');
+  if (!box) return;
+  const secs = Number(lec && lec.duration) || 0;
+  const mins = secs ? Math.max(1, Math.round(secs / 60)) + ' min' : '';
+  const segs = (lec && lec.segments ? lec.segments.length : 0);
+  if (n) n.textContent = '1';
+  box.innerHTML =
+    '<div class="src used">' +
+      '<span class="k">REC</span>' +
+      '<span class="t">' + (lec && lec.title ? lec.title : 'Lecture') +
+        '<span class="m">' + [mins, segs ? segs + ' lines' : ''].filter(Boolean).join(' · ') + '</span>' +
+      '</span>' +
+    '</div>';
+}

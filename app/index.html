@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#FBF6EE">
-<title>Draft</title>
+<title>Datum</title>
 <script>
   // Opening this file straight off the disk cannot work: browsers block module
   // scripts and the microphone on file://. Say so plainly instead of showing a
@@ -15,7 +15,7 @@
       d.setAttribute('style', 'position:fixed;inset:0;z-index:9999;background:#FBF6EE;color:#1B2A41;' +
         'font-family:Georgia,serif;display:flex;align-items:center;justify-content:center;padding:40px;text-align:center');
       d.innerHTML = '<div style="max-width:520px">' +
-        '<div style="font-size:30px;letter-spacing:-.01em">Draft</div>' +
+        '<div style="font-size:30px;letter-spacing:-.01em">Datum</div>' +
         '<p style="font-family:system-ui,sans-serif;font-size:15px;line-height:1.7;color:rgba(27,42,65,.75);margin:22px 0 0">' +
         'This page has to be opened through the small server that comes with it, not by double-clicking the file. ' +
         'Browsers block the microphone and the app code on a file opened this way.</p>' +
@@ -32,7 +32,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="assets/icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Draft">
+<meta name="apple-mobile-web-app-title" content="Datum">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 </head>
 <body>
@@ -41,9 +41,9 @@
   <!-- ============ HOME ============ -->
   <section class="screen on" id="screen-home">
     <header class="hdr">
-      <button class="brand" data-go="home" aria-label="Draft, home">
+      <button class="brand" data-go="home" aria-label="Datum, home">
         <span class="mark" id="mark1"></span>
-        <span class="brand-txt"><span class="word">Draft</span>
+        <span class="brand-txt"><span class="word">Datum</span>
         <span class="tagline">A lecture becomes a book. A drawing becomes a part.</span></span>
       </button>
       <div class="right">
@@ -79,7 +79,7 @@
                 <div id="cover-term">Fall 2026</div>
               </div>
             </div>
-            <div class="spine"><span id="cover-spine">Draft</span></div>
+            <div class="spine"><span id="cover-spine">Datum</span></div>
           </div>
           <div class="shadow"></div>
         </article>
@@ -108,7 +108,7 @@
   <!-- ============ SETUP ============ -->
   <section class="screen" id="screen-setup">
     <header class="hdr">
-      <button class="brand" data-go="home"><span class="mark" id="mark2"></span><span class="word">Draft</span></button>
+      <button class="brand" data-go="home"><span class="mark" id="mark2"></span><span class="word">Datum</span></button>
       <div class="right"><span class="label">New lecture</span>
         <button class="theme-tgl" data-theme-btn><span class="dot"></span><span>Theme</span></button>
       </div>
@@ -145,7 +145,7 @@
   <!-- ============ RECORD ============ -->
   <section class="screen" id="screen-record">
     <header class="hdr">
-      <button class="brand" data-go="home"><span class="mark" id="mark3"></span><span class="word">Draft</span></button>
+      <button class="brand" data-go="home"><span class="mark" id="mark3"></span><span class="word">Datum</span></button>
       <div class="rec-status">
         <span class="rec-dot" id="rec-dot"></span>
         <span class="lbl" id="rec-state">Recording</span>
@@ -177,7 +177,7 @@
   <!-- ============ BOOK ============ -->
   <section class="screen" id="screen-book">
     <header class="hdr">
-      <button class="brand" data-go="home"><span class="mark" id="mark4"></span><span class="word">Draft</span></button>
+      <button class="brand" data-go="home"><span class="mark" id="mark4"></span><span class="word">Datum</span></button>
       <div class="right">
         <button class="theme-tgl" data-theme-btn><span class="dot"></span><span>Theme</span></button>
         <span class="label" id="book-hdr-label"></span>
@@ -203,7 +203,7 @@
               <div>Fall 2026</div>
             </div>
           </div>
-          <div class="spine"><span id="bc-spine">Draft</span></div>
+          <div class="spine"><span id="bc-spine">Datum</span></div>
         </div>
         <div class="shadow"></div>
       </div>
@@ -249,6 +249,11 @@
                   <button type="submit">اسأل</button>
                 </form>
               </div>
+              <aside class="ask-side" id="ask-side">
+                <div class="side-h"><span>Sources</span><span id="ask-side-n">1</span></div>
+                <div class="ask-src" id="ask-sources"></div>
+                <p class="side-note">Answers come from these only. Nothing outside the notebook is used.</p>
+              </aside>
             </div>
               </div>
             </div>
@@ -272,7 +277,7 @@
   <!-- ============ DRAW ============ -->
   <section class="screen" id="screen-draw">
     <header class="hdr">
-      <button class="brand" data-go="home"><span class="mark" id="mark5"></span><span class="word">Draft</span></button>
+      <button class="brand" data-go="home"><span class="mark" id="mark5"></span><span class="word">Datum</span></button>
       <div class="right">
         <button class="theme-tgl" data-theme-btn><span class="dot"></span><span>Theme</span></button>
         <span class="label">Drawing tool</span>
@@ -350,13 +355,13 @@
         <button class="btn" id="btn-stl">Download model</button>
       </div>
       <p class="limit"><b>The edge of it:</b> parts that are one flat profile pushed to a thickness — plates, brackets, parts with holes through them. Not sections, not tolerances, not revolve or fillet features.</p>
-      <p class="lic">Draft is free software, GNU GPL v3 — it bundles OpenSCAD (GPL-2.0) to build parts from code. <a href="../THIRD-PARTY.md">Components</a>.</p>
+      <p class="lic">Datum is free software, GNU GPL v3 — it bundles OpenSCAD (GPL-2.0) to build parts from code. <a href="../THIRD-PARTY.md">Components</a>.</p>
     </div>
   </section>
 
 </div>
 <div class="toast" id="toast"></div>
 
-<script type="module" src="js/app.js?v=14"></script>
+<script type="module" src="js/app.js?v=15"></script>
 </body>
 </html>
