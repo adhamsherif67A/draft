@@ -259,6 +259,53 @@ function drawnScore(boundary, ink, w, h) {
 // Reading those runs top to bottom gives an exact orthogonal profile, and a row
 // that splits into two runs means the outline has a hole or a branch, which this
 // reader cannot honestly model. Then it refuses.
+// Dimension lines, leader lines and arrowheads are thin strokes that touch the
+// outline but are not part of it. A stroke that ends in mid-air is a spur: walk
+// from its free end to the first junction, and if it is short, it is annotation,
+// so cut it away. The pen line is the stroke that carries on past the crossing.
+function pruneSpurs(wall, w, h, maxLen) {
+  const idx = (x, y) => y * w + x;
+  const nbrs = (i) => {
+    const x = i % w, y = (i - x) / w;
+    const out = [];
+    for (let dy = -1; dy <= 1; dy++) {
+      for (let dx = -1; dx <= 1; dx++) {
+        if (!dx && !dy) continue;
+        const xx = x + dx, yy = y + dy;
+        if (xx < 0 || yy < 0 || xx >= w || yy >= h) continue;
+        const j = idx(xx, yy);
+        if (wall[j]) out.push(j);
+      }
+    }
+    return out;
+  };
+  for (let pass = 0; pass < 4; pass++) {
+    const kill = new Uint8Array(w * h);
+    let removed = 0;
+    for (let i = 0; i < wall.length; i++) {
+      if (!wall[i] || kill[i]) continue;
+      const start = nbrs(i);
+      if (start.length !== 1) continue;      // only free ends start a spur
+      const path = [i];
+      let prev = i, cur = start[0];
+      while (cur >= 0 && path.length <= maxLen) {
+        const ns = nbrs(cur).filter(j => j !== prev);
+        if (ns.length === 0) { path.push(cur); cur = -1; break; }   // dead end: whole stroke is a spur
+        if (ns.length > 1) { path.push(cur); break; }                // junction: stop here
+        path.push(cur);
+        prev = cur;
+        cur = ns[0];
+      }
+      if (cur < 0 && path.length <= maxLen) {
+        for (const j of path) if (!kill[j]) { kill[j] = 1; removed++; }
+      }
+    }
+    if (!removed) break;
+    for (let i = 0; i < wall.length; i++) if (kill[i]) wall[i] = 0;
+  }
+  return wall;
+}
+
 function bandsToPolygon(shape, w, comp) {
   const runs = [];
   for (let y = comp.minY; y <= comp.maxY; y++) {
@@ -282,7 +329,7 @@ function bandsToPolygon(shape, w, comp) {
 
   // smooth the edges over a few rows so a wobbling pen does not become stairs
   const smooth = runs.map((r, i) => {
-    const win = runs.slice(Math.max(0, i - 2), Math.min(runs.length, i + 3));
+    const win = runs.slice(Math.max(0, i - 3), Math.min(runs.length, i + 4));
     const m = (key) => win.map(q => q[key]).sort((a, b) => a - b)[Math.floor(win.length / 2)];
     return { y: r.y, x0: m('x0'), x1: m('x1') };
   });
@@ -290,7 +337,7 @@ function bandsToPolygon(shape, w, comp) {
   runs.push(...smooth);
 
   // group rows with the same left and right edge into bands
-  const tol = Math.max(3, Math.round((comp.maxX - comp.minX) * 0.05));
+  const tol = Math.max(4, Math.round((comp.maxX - comp.minX) * 0.09));
   const bands = [];
   for (const r of runs) {
     const last = bands[bands.length - 1];
@@ -375,9 +422,52 @@ function bandsToPolygon(shape, w, comp) {
     if (out2.length >= 4) { clean.length = 0; clean.push(...out2); } else break;
   }
 
-  const xs = clean.map(p => p[0]), ys = clean.map(p => p[1]);
+  // A step whose two sides are both under an eighth of the outline's diagonal is
+  // a pen wobble or a stray annotation mark, not a feature of the part.
+  let final = clean.slice();
+  const diag = Math.hypot(comp.maxX - comp.minX, comp.maxY - comp.minY);
+  const tiny = diag * 0.08;
+  for (let pass = 0; pass < 3; pass++) {
+    const out = [];
+    let merged = 0;
+    for (let i = 0; i < final.length; i++) {
+      const a = final[(i - 1 + final.length) % final.length], b = final[i], c = final[(i + 1) % final.length];
+      const d1 = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      const d2 = Math.hypot(c[0] - b[0], c[1] - b[1]);
+      if (d1 < tiny && d2 < tiny) {
+        // keep the corner but put it where the two long edges would meet
+        const vertical = Math.abs(a[0] - b[0]) <= Math.abs(a[1] - b[1]);
+        out.push(vertical ? [a[0], c[1]] : [c[0], a[1]]);
+        merged++;
+        continue;
+      }
+      out.push(b);
+    }
+    if (merged && out.length >= 4) final = out; else break;
+  }
+  // no repeated points after merging
+  const dedup = [];
+  for (const q of final) {
+    const last = dedup[dedup.length - 1];
+    if (last && Math.abs(last[0] - q[0]) < 1.5 && Math.abs(last[1] - q[1]) < 1.5) continue;
+    dedup.push(q);
+  }
+  if (dedup.length >= 4) final = dedup;
+  // and drop anything left sitting on a straight line
+  for (let pass = 0; pass < 3; pass++) {
+    const out = [];
+    for (let i = 0; i < final.length; i++) {
+      const a = final[(i - 1 + final.length) % final.length], b = final[i], c = final[(i + 1) % final.length];
+      const cross = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+      if (Math.abs(cross) < 6) continue;
+      out.push(b);
+    }
+    if (out.length >= 4 && out.length < final.length) final = out; else break;
+  }
+
+  const xs = final.map(p => p[0]), ys = final.map(p => p[1]);
   const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys);
-  return { ok: true, points: clean, minX, maxX, minY, maxY, width: maxX - minX, height: maxY - minY };
+  return { ok: true, points: final, minX, maxX, minY, maxY, width: maxX - minX, height: maxY - minY };
 }
 
 /**
@@ -493,6 +583,9 @@ export function traceProfile(img, opts = {}) {
     wallFound = true;
   }
   if (!wallFound) return { ok: false, reason: 'no drawn outline found' };
+
+  // cut annotation strokes off the pen line before anything is measured
+  pruneSpurs(wall, w, h, Math.max(12, Math.round(0.18 * Math.max(pick.cp.maxX - pick.cp.minX, pick.cp.maxY - pick.cp.minY))));
 
   const thick = dilate(wall, w, h, closeR);
   const outside = floodOutside(thick, w, h);
