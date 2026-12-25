@@ -452,3 +452,7 @@ html[data-theme="dark"] .theme-tgl .dot::after{opacity:0}
 .part input.nm{font-family:"Playfair Display",Georgia,serif;font-size:15px;border:0;border-bottom:1px solid var(--accent);
                background:none;color:var(--ink);width:100%;outline:none}
 .parts-empty{font-size:13px;color:var(--muted);line-height:1.6;max-width:520px}
+
+/* licence line in the drawing tool's foot */
+.lic{margin:10px 0 0;font-size:11.5px;line-height:1.6;color:var(--mute);letter-spacing:.01em}
+.lic a{color:inherit;text-decoration:underline;text-underline-offset:2px}
