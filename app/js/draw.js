@@ -413,8 +413,15 @@ async function runOCR() {
     }
     readSpec = parsed;
     recompute();
+    const readText = 'Numbers read from the page: ' + found.map(k => ({ L: 'length', H: 'height', T: 'thickness', d: 'hole Ø' }[k]) + ' ' + parsed[k]).join(', ');
+    if (refused) {
+      // the caption says nothing was built; the note must not claim a part was read
+      note.classList.remove('ok');
+      note.textContent = say(readText + ', but the outline could not be traced, so no part is built.');
+      return;
+    }
     note.classList.add('ok');
-    note.textContent = say('Numbers read from the page: ' + found.map(k => ({ L: 'length', H: 'height', T: 'thickness', d: 'hole Ø' }[k]) + ' ' + parsed[k]).join(', ') + ' — type anything to correct it.');
+    note.textContent = say(readText + ' — type anything to correct it.');
   } catch (e) {
     note.textContent = say('Could not read the drawing here — type the numbers and it still builds.');
     console.warn('ocr', e);
