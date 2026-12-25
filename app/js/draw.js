@@ -116,7 +116,7 @@ function resize() {
   let w = el.clientWidth, h = el.clientHeight;
   if (w < 8 || h < 8) { const r = el.getBoundingClientRect(); w = Math.round(r.width) || 400; h = Math.round(r.height) || 300; }
   renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
-  renderer.setSize(w, h, true);
+  renderer.setSize(w, h, false);
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
   frame();

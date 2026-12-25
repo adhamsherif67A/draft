@@ -1,4 +1,4 @@
-import { createEngine, hasGoogle } from './stt.js';
+import { createEngine, hasGoogle, warmLocal } from './stt.js';
 import { mountBook, ask, renderAsk } from './book.js';
 import { mmss } from './text.js';
 
@@ -6,12 +6,12 @@ const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
 
 /* ---------- logo mark ---------- */
-const MARK = `<svg viewBox="0 0 100 100" width="100%" height="100%" aria-hidden="true">
-  <path d="M16 34 H58 M16 34 V84 H84 V46" fill="none" stroke="currentColor" stroke-width="6.5" stroke-linecap="square"/>
-  <path d="M72 14 L90 23 L72 32 L54 23 Z" fill="currentColor" opacity=".92"/>
-  <path d="M54 23 L72 32 L72 47 L54 38 Z" fill="currentColor" opacity=".62"/>
-  <path d="M90 23 L72 32 L72 47 L90 38 Z" fill="currentColor" opacity=".4"/>
-  <path d="M54 23 L72 32" stroke="#C25A3A" stroke-width="2.4" fill="none"/>
+const MARK = `<svg viewBox="0 0 120 120" width="100%" height="100%" aria-hidden="true">
+  <path d="M14 30 H78 M14 30 V112 H96 V34" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="square"/>
+  <path d="M96 6 L114 15 L96 24 L78 15 Z" fill="var(--logo-top,#FBF6EE)" stroke="currentColor" stroke-width="3.4" stroke-linejoin="round"/>
+  <path d="M78 15 L96 24 L96 34 L78 25 Z" fill="currentColor"/>
+  <path d="M114 15 L96 24 L96 34 L114 25 Z" fill="currentColor" opacity=".5"/>
+  <path d="M78 25 L96 34" stroke="#C25A3A" stroke-width="3" fill="none"/>
 </svg>`;
 $$('.mark').forEach(el => { el.innerHTML = MARK; });
 
@@ -105,6 +105,14 @@ if (remember.course) $('#f-course').value = remember.course;
 if (remember.code) $('#f-code').value = remember.code;
 if (remember.lang) $('#f-lang').value = remember.lang;
 
+function warmIfLocal() {
+  const wanted = localStorage.getItem('draft.engine') || (hasGoogle() ? 'google' : 'local');
+  if (wanted === 'local') { try { warmLocal($('#f-lang').value || 'ar'); } catch (e) {} }
+}
+$('#f-lang').addEventListener('change', warmIfLocal);
+const _show = show;
+show = function (id) { _show(id); if (id === 'setup') setTimeout(warmIfLocal, 60); };
+
 $('#setup-form').addEventListener('submit', (e) => {
   e.preventDefault();
   const title = $('#f-title').value.trim() || 'Untitled lecture';
@@ -129,7 +137,7 @@ function startRecording(meta) {
     segments: [],
     interim: '',
     lang: meta.lang || 'ar',
-    engineName: localStorage.getItem('draft.engine') || 'local',
+    engineName: localStorage.getItem('draft.engine') || (hasGoogle() ? 'google' : 'local'),
     engine: null,
     lines: [],
     lastLineAt: 0,
@@ -178,8 +186,10 @@ async function bootEngine() {
     rec.engine = createEngine(rec.engineName, engineOpts());
     await rec.engine.start();
     const hint = $('#rec-hint');
-    if (hint && rec && rec.engineName === 'local') {
-      hint.textContent = 'Listening on this laptop. The first line takes a few seconds while the model wakes.';
+    if (hint && rec) {
+      hint.textContent = rec.engineName === 'google'
+        ? 'Listening. The words appear as you speak.'
+        : 'Listening on this laptop. The first line takes a few seconds while the model wakes.';
     }
   } catch (e) {
     if (rec.engineName === 'google') { onEngineFail('google-start'); return; }
@@ -426,5 +436,8 @@ function toast(msg) {
 window.addEventListener('toast', (e) => toast(e.detail));
 function escapeHtml(s) { return (s || '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
 window.__toast = toast;
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+  window.addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => {}); });
+}
 window.__feed = (f32) => rec && rec.engine && rec.engine._feed && rec.engine._feed(f32);
 window.__flush = () => rec && rec.engine && rec.engine._flush && rec.engine._flush();

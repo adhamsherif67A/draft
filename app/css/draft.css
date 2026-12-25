@@ -282,12 +282,12 @@ html[data-theme="dark"] .theme-tgl .dot::after{opacity:0}
 .draw h1{font-family:"Playfair Display",Georgia,serif;font-weight:400;font-size:clamp(30px,3.6vw,46px);margin:0 0 10px;letter-spacing:-.015em}
 .draw .lede{max-width:620px;color:var(--muted);font-size:14px;line-height:1.65;margin:0 0 clamp(18px,2.6vh,28px)}
 .panels{display:grid;grid-template-columns:1fr 1fr;gap:clamp(14px,2vw,28px);margin-bottom:14px}
-.panel{position:relative;background:var(--paper);border:1px solid var(--rule);min-height:clamp(230px,33vh,340px);display:flex;flex-direction:column}
+.panel{position:relative;background:var(--paper);border:1px solid var(--rule);height:clamp(280px,40vh,400px);display:flex;flex-direction:column;min-width:0}
 .panel .ph{display:flex;justify-content:space-between;align-items:center;padding:11px 16px;border-bottom:1px solid var(--rule-soft)}
 .panel .ph span{font-size:8.5px;letter-spacing:.22em;text-transform:uppercase;color:var(--faint)}
-.panel .stage{flex:1;position:relative;display:flex;align-items:center;justify-content:center;overflow:hidden;padding:clamp(12px,2vw,26px)}
+.panel .stage{flex:1;min-height:0;position:relative;display:flex;align-items:center;justify-content:center;overflow:hidden;padding:clamp(12px,2vw,26px)}
 .panel .stage img{max-width:100%;max-height:100%;object-fit:contain;box-shadow:0 10px 30px -14px rgba(27,42,65,.4)}
-.panel .stage canvas{display:block;max-width:100%;max-height:100%}
+.panel .stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 .cap{display:flex;justify-content:space-between;gap:12px;font-size:12px;color:var(--muted);margin-bottom:clamp(12px,2vh,20px);padding:0 2px}
 .cap b{color:var(--ink);font-weight:500}
 .dropzone{
@@ -379,8 +379,8 @@ html[data-theme="dark"] .theme-tgl .dot::after{opacity:0}
   .draw h1{font-size:34px}
   .draw .lede{font-size:14px;margin-bottom:22px}
   .panels{grid-template-columns:1fr;gap:14px}
-  .panel{min-height:240px}
-  .panel .stage{max-height:320px}
+  .panel{height:auto;min-height:0}
+  .panel .stage{height:300px}
   .panels{align-items:start}
   .dims{grid-template-columns:1fr;gap:16px}
   .draw-foot{flex-direction:column;align-items:stretch}

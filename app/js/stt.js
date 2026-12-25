@@ -56,8 +56,19 @@ function googleEngine(opts) {
 }
 
 /* ---------------- Local (Whisper) ---------------- */
+// One worker for the whole page, so the model can be woken before he starts talking.
+let sharedWorker = null;
+export function warmLocal(lang) {
+  if (!sharedWorker) {
+    sharedWorker = new Worker(new URL('./stt-worker.js', import.meta.url), { type: 'module' });
+    sharedWorker.postMessage({ type: 'warm', lang: lang || 'ar' });
+  }
+  return sharedWorker;
+}
+
 function localEngine(opts) {
-  const worker = new Worker(new URL('./stt-worker.js', import.meta.url), { type: 'module' });
+  const worker = sharedWorker || warmLocal(opts.lang);
+  const ownWorker = !sharedWorker;
   let ctx = null, stream = null, node = null, srcNode = null;
   let running = false, seq = 0;
   let noise = 0.004;
@@ -112,12 +123,12 @@ function localEngine(opts) {
       if (speaking) {
         silenceSec += f32.length / SR;
         frames.push(new Float32Array(f32));
-        if (silenceSec > 0.72) { speaking = false; flush(false); }
+        if (silenceSec > 0.45) { speaking = false; flush(false); }
       } else {
         noise = noise * 0.95 + rms * 0.05;
       }
     }
-    if (speaking && speechSec > 12) { speaking = false; flush(true); }
+    if (speaking && speechSec > 8) { speaking = false; flush(true); }
   }
 
   return {
@@ -158,7 +169,7 @@ function localEngine(opts) {
     _flush() { speaking = false; flush(true); },
     pause() { running = false; try { ctx && ctx.suspend(); } catch (e) {} },
     resume() { running = true; try { ctx && ctx.resume(); } catch (e) {} },
-    close() { this.stop(); try { worker.terminate(); } catch (e) {} }
+    close() { this.stop(); if (ownWorker) { try { worker.terminate(); } catch (e) {} } }
   };
 }
 
