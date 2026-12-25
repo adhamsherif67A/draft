@@ -84,7 +84,34 @@ function paintHome() {
   }
   $('#home-foot-right').textContent = last ? 'Record another' : '';
   $('#home-foot-right').style.cursor = 'pointer';
+  paintShelf(all);
 }
+
+function paintShelf(all) {
+  const host = $('#shelf');
+  if (!host) return;
+  if (!all.length) {
+    host.innerHTML = '<div class="shelf-empty">Nothing on the shelf yet. Record a lecture and it lands here, as a book.</div>';
+    return;
+  }
+  host.innerHTML = all.slice(0, 12).map(l => {
+    const course = [l.course, l.code].filter(Boolean).join(' · ') || 'Lecture';
+    const mins = Math.max(1, Math.round((l.duration || 0) / 60));
+    return `<div class="shelf-book" data-id="${l.id}">
+      <div class="bk-course">${escapeHtml(course)}</div>
+      <div class="bk-rule"></div>
+      <div class="bk-title">${escapeHtml(l.title || 'Lecture')}</div>
+      <div class="bk-foot">${escapeHtml(fmtShort(l.date))} · ${mins} min</div>
+    </div>`;
+  }).join('');
+  host.querySelectorAll('.shelf-book').forEach(el => {
+    el.addEventListener('click', () => {
+      const l = lectures().find(x => x.id === el.dataset.id);
+      if (l) openBook(l);
+    });
+  });
+}
+$('#shelf-new') && $('#shelf-new').addEventListener('click', () => show('setup'));
 function countIn(course) { return lectures().filter(l => (l.course || '') === (course || '')).length; }
 function fmtShort(d) {
   if (!d) return '';
