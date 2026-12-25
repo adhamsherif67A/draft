@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from '../vendor/OrbitControls.js';
 import { parseDims, mergeSpecs, describe, toSTL, EXAMPLE } from './geometry.js';
-import { traceProfile } from './outline.js';
+import { traceProfile, selfIntersects } from './outline.js';
 
 let renderer, scene, camera, controls, group, ground, mesh, edges;
 let typedSpec = null, readSpec = null, shapeOverride = null, unit = 'mm';
@@ -9,6 +9,8 @@ let spec = { ...EXAMPLE, from: { L: 'example', H: 'example', T: 'example', n: 'e
 let ocrWorker = null, lastImage = null, dark = false;
 let profile = null;          // { points:[[x,y]...] in px, width, height, corners }
 let profileNote = '';        // what the reader did, in plain words
+let refused = '';            // set when the photo cannot be trusted
+let sawPhoto = false;
 
 const $ = (s) => document.querySelector(s);
 
@@ -216,12 +218,43 @@ function build() {
   frame();
 }
 
+// Numbers read off a page are only useful if they could all be real. One absurd
+// value means the reading went wrong, so none of them are used.
+function saneRead(r) {
+  if (!r || !r.got) return null;
+  const lim = { L: [5, 2000], H: [5, 2000], T: [1, 500], d: [1, 500], n: [1, 20] };
+  for (const k of Object.keys(r.got)) {
+    if (!r.got[k]) continue;
+    const v = Number(r[k]);
+    const l = lim[k];
+    if (!l || !Number.isFinite(v) || v < l[0] || v > l[1]) return null;
+  }
+  return r;
+}
+
 function recompute() {
-  spec = mergeSpecs({ typed: typedSpec, read: readSpec, shape: shapeOverride });
-  if (profile && profile.points.length > 2) {
-    // Real numbers set the scale; without them the longest side is an assumption.
+  spec = mergeSpecs({ typed: typedSpec, read: saneRead(readSpec), shape: shapeOverride });
+  refused = '';
+  profileNote = '';
+
+  if (profile) {
+    // A profile has to look like a part before anything is built from it.
+    const pts = profile.points || [];
+    const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
+    const bw = Math.max(...xs) - Math.min(...xs);
+    const bh = Math.max(...ys) - Math.min(...ys);
+    const aspect = Math.max(bw, bh) / Math.max(1, Math.min(bw, bh));
+    if (pts.length < 4 || pts.length > 24 || bw < 10 || bh < 10 || aspect > 8 || selfIntersects(pts)) {
+      profile = null;
+      refused = 'Could not read this drawing — type the dimensions.';
+    }
+  }
+
+  if (!refused && profile) {
     const src = spec.from || {};
-    const known = src.L === 'typed' || src.L === 'read';
+    // A number read off the page only counts if it could be a real part.
+    const readSane = Number.isFinite(spec.L) && spec.L >= 5 && spec.L <= 2000;
+    const known = src.L === 'typed' || (src.L === 'read' && readSane);
     const target = known ? spec.L : 100;
     const k = target / profile.width;
     const pts = profile.points.map(([x, y]) => [x * k, y * k]);
@@ -230,23 +263,47 @@ function recompute() {
     spec.shape = 'profile';
     spec.L = Math.round(Math.max(...xs) - Math.min(...xs));
     spec.H = Math.round(Math.max(...ys) - Math.min(...ys));
+    const thickNote = (spec.from || {}).T === 'example' ? `, ${spec.T} mm thick until you set it` : '';
     profileNote = known
-      ? `Profile read from the photo: ${profile.corners} corners, scaled by your ${spec.L} mm.`
-      : `Profile read from the photo: ${profile.corners} corners. No length on the drawing, so it is shown at ${spec.L} mm wide — type the real length and it rescales.`;
-  } else {
-    profileNote = '';
+      ? `Part read from the drawing: ${profile.corners} corners, scaled by your ${spec.L} mm${thickNote}.`
+      : `Part read from the drawing: ${profile.corners} corners. No usable size on the page, so it is shown ${spec.L} mm wide${thickNote} — type the real numbers and it rescales.`;
+  } else if (!profile) {
+    const src = spec.from || {};
+    // Without a traced outline, only numbers the person typed may build a part.
+    const typedOnly = (src.L === 'typed' || src.H === 'typed' || src.T === 'typed');
+    if (sawPhoto && !typedOnly) {
+      refused = 'Could not read this drawing — type the dimensions.';
+    }
   }
+
+  if (refused) {
+    clearModel();
+    updateCaption();
+    return;
+  }
+
   try { localStorage.setItem('draft.lastPart', JSON.stringify({ L: spec.L, H: spec.H, T: spec.T, n: spec.n, d: spec.d, shape: spec.shape, profile: spec.profile || null })); } catch (e) {}
   build();
   updateCaption();
 }
 
+function clearModel() {
+  if (mesh) { group.remove(mesh); mesh.geometry.dispose(); mesh = null; }
+  if (edges) { group.remove(edges); edges.geometry.dispose(); edges = null; }
+}
+
 function updateCaption() {
   const cap = $('#cap-dims');
-  if (cap) cap.textContent = `${fmt(spec.L)} × ${fmt(spec.H)} × ${fmt(spec.T)} mm`;
   const sheet = $('#sheet-dims');
-  if (sheet) sheet.textContent = `${fmt(spec.L)} × ${fmt(spec.H)} × ${fmt(spec.T)}`;
   const note = $('#read-note');
+  if (refused) {
+    if (cap) cap.textContent = 'Nothing built';
+    if (sheet) sheet.textContent = '—';
+    if (note) { note.textContent = refused; note.classList.remove('ok'); }
+    return;
+  }
+  if (cap) cap.textContent = `${fmt(spec.L)} × ${fmt(spec.H)} × ${fmt(spec.T)} mm`;
+  if (sheet) sheet.textContent = `${fmt(spec.L)} × ${fmt(spec.H)} × ${fmt(spec.T)}`;
   if (note) {
     const src = spec.from || {};
     const bits = [];
@@ -267,6 +324,7 @@ function loadImage(file) {
   const fr = new FileReader();
   fr.onload = () => {
     lastImage = fr.result;
+    sawPhoto = true;
     const img = $('#draw-img');
     img.src = lastImage;
     $('#dropzone').style.display = 'none';
@@ -330,10 +388,16 @@ async function runOCR() {
       recompute();
       return;
     }
+    if (!saneRead(parsed)) {
+      readSpec = null;
+      recompute();
+      note.textContent = say('The numbers on the page could not be read with confidence, so none are used — type them below.');
+      return;
+    }
     readSpec = parsed;
     recompute();
     note.classList.add('ok');
-    note.textContent = say('Read from the drawing: ' + found.map(k => ({ L: 'length', H: 'height', T: 'thickness', d: 'hole Ø' }[k]) + ' ' + parsed[k]).join(', ') + ' — type anything to correct it.');
+    note.textContent = say('Numbers read from the page: ' + found.map(k => ({ L: 'length', H: 'height', T: 'thickness', d: 'hole Ø' }[k]) + ' ' + parsed[k]).join(', ') + ' — type anything to correct it.');
   } catch (e) {
     note.textContent = say('Could not read the drawing here — type the numbers and it still builds.');
     console.warn('ocr', e);

@@ -4,55 +4,45 @@
 // close the small gaps a pen leaves, flood the outside, and whatever the outside
 // cannot reach is the part. Then trace that boundary, straighten it, and hand
 // back a polygon in image pixels (y up). Scale comes later, from real numbers.
+//
+// Two rules learned the hard way, on a mid-grey page with a thin blue pen:
+// a global threshold misses light ink, so the ink test is local (against the
+// brightness around each pixel) and colour-aware; and the biggest enclosed
+// region is often a shadow, so a candidate only counts if its boundary is
+// actually drawn on.
 
 const MAX_SIDE = 560;
 
-function blur(src, w, h) {
-  const out = new Uint8Array(w * h);
+function localMean(gray, w, h, win) {
+  // integral image, so the local average is four lookups
+  const sum = new Float64Array((w + 1) * (h + 1));
   for (let y = 0; y < h; y++) {
+    let row = 0;
     for (let x = 0; x < w; x++) {
-      let sum = 0, n = 0;
-      for (let dy = -1; dy <= 1; dy++) {
-        const yy = y + dy;
-        if (yy < 0 || yy >= h) continue;
-        for (let dx = -1; dx <= 1; dx++) {
-          const xx = x + dx;
-          if (xx < 0 || xx >= w) continue;
-          sum += src[yy * w + xx]; n++;
-        }
-      }
-      out[y * w + x] = (sum / n) | 0;
+      row += gray[y * w + x];
+      sum[(y + 1) * (w + 1) + (x + 1)] = sum[y * (w + 1) + (x + 1)] + row;
+    }
+  }
+  const out = new Float32Array(w * h);
+  const r = Math.max(6, Math.round(win));
+  for (let y = 0; y < h; y++) {
+    const y0 = Math.max(0, y - r), y1 = Math.min(h - 1, y + r);
+    for (let x = 0; x < w; x++) {
+      const x0 = Math.max(0, x - r), x1 = Math.min(w - 1, x + r);
+      const a = sum[y0 * (w + 1) + x0], b = sum[y0 * (w + 1) + (x1 + 1)];
+      const c = sum[(y1 + 1) * (w + 1) + x0], d = sum[(y1 + 1) * (w + 1) + (x1 + 1)];
+      const n = (x1 - x0 + 1) * (y1 - y0 + 1);
+      out[y * w + x] = (d - b - c + a) / n;
     }
   }
   return out;
-}
-
-function otsu(gray) {
-  const hist = new Array(256).fill(0);
-  for (let i = 0; i < gray.length; i++) hist[gray[i]]++;
-  const total = gray.length;
-  let sum = 0;
-  for (let i = 0; i < 256; i++) sum += i * hist[i];
-  let sumB = 0, wB = 0, best = 0, thr = 128;
-  for (let t = 0; t < 256; t++) {
-    wB += hist[t];
-    if (!wB) continue;
-    const wF = total - wB;
-    if (!wF) break;
-    sumB += t * hist[t];
-    const mB = sumB / wB, mF = (sum - sumB) / wF;
-    const between = wB * wF * (mB - mF) * (mB - mF);
-    if (between > best) { best = between; thr = t; }
-  }
-  return thr;
 }
 
 function dilate(src, w, h, r) {
   const out = new Uint8Array(w * h);
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
-      const i = y * w + x;
-      if (!src[i]) continue;
+      if (!src[y * w + x]) continue;
       for (let dy = -r; dy <= r; dy++) {
         const yy = y + dy;
         if (yy < 0 || yy >= h) continue;
@@ -84,7 +74,6 @@ function floodOutside(ink, w, h) {
   return out;
 }
 
-// Keep the pieces of "not outside" that are worth calling a part.
 function components(shape, w, h) {
   const seen = new Uint8Array(w * h);
   const list = [];
@@ -108,29 +97,32 @@ function components(shape, w, h) {
   return list;
 }
 
-// Moore-neighbour boundary trace of one blob.
 function traceBoundary(shape, w, h, comp) {
   const inside = (x, y) => x >= 0 && y >= 0 && x < w && y < h && shape[y * w + x];
-  let sx = comp.seed % w, sy = (comp.seed - sx) / w;
-  // start from the topmost row of the blob
-  for (let y = comp.minY; y <= comp.maxY && sy === (comp.seed - sx) / w; y++) {
+  let sx = -1, sy = -1;
+  for (let y = comp.minY; y <= comp.maxY && sx < 0; y++) {
     for (let x = comp.minX; x <= comp.maxX; x++) {
-      if (inside(x, y)) { sx = x; sy = y; y = comp.maxY + 1; break; }
+      if (inside(x, y)) { sx = x; sy = y; break; }
     }
   }
+  if (sx < 0) return [];
   const dirs = [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1]];
+  const dirIndex = (dx, dy) => dirs.findIndex(d => d[0] === dx && d[1] === dy);
   const pts = [];
-  let cx = sx, cy = sy, dir = 6;
-  for (let step = 0; step < w * h * 2; step++) {
-    pts.push([cx, cy]);
-    let found = false;
-    for (let k = 0; k < 8; k++) {
-      const d = (dir + 6 + k) % 8; // start from the pixel we came from, going clockwise
-      const nx = cx + dirs[d][0], ny = cy + dirs[d][1];
-      if (inside(nx, ny)) { cx = nx; cy = ny; dir = d; found = true; break; }
+  let bx = sx, by = sy;
+  let px = sx - 1, py = sy;
+  const maxSteps = 4 * (w + h);
+  for (let step = 0; step < maxSteps; step++) {
+    pts.push([bx, by]);
+    const back = dirIndex(px - bx, py - by);
+    let moved = false;
+    for (let k = 1; k <= 8; k++) {
+      const d = dirs[(back + k + 8) % 8];
+      const nx = bx + d[0], ny = by + d[1];
+      if (inside(nx, ny)) { px = bx; py = by; bx = nx; by = ny; moved = true; break; }
     }
-    if (!found) break;
-    if (cx === sx && cy === sy && pts.length > 8) break;
+    if (!moved) break;
+    if (bx === sx && by === sy && pts.length > 3) break;
   }
   return pts;
 }
@@ -159,19 +151,16 @@ function rdp(points, eps) {
   return points.filter((_, i) => keep[i]);
 }
 
-// A hand drawing is meant to be square: pull near-axis edges onto the axis.
 function straighten(pts) {
   if (pts.length < 4) return pts;
   const edges = [];
   for (let i = 0; i < pts.length; i++) {
     const a = pts[i], b = pts[(i + 1) % pts.length];
     const dx = b[0] - a[0], dy = b[1] - a[1];
-    const len = Math.hypot(dx, dy);
-    if (len < 1e-6) continue;
+    if (Math.hypot(dx, dy) < 1e-6) continue;
     const horiz = Math.abs(dx) >= Math.abs(dy);
     const ratio = horiz ? Math.abs(dy) / Math.abs(dx) : Math.abs(dx) / Math.abs(dy);
-    const axis = ratio < 0.30 ? (horiz ? 'h' : 'v') : 'f';
-    edges.push({ axis, a, b });
+    edges.push({ axis: ratio < 0.45 ? (horiz ? 'h' : 'v') : 'f', a, b });
   }
   if (edges.length < 3) return pts;
   const out = [];
@@ -179,7 +168,7 @@ function straighten(pts) {
     const e = edges[i], f = edges[(i + 1) % edges.length];
     if (e.axis === 'h' && f.axis === 'v') out.push([f.a[0], e.a[1]]);
     else if (e.axis === 'v' && f.axis === 'h') out.push([e.a[0], f.a[1]]);
-    else if (e.axis === 'f' || f.axis === 'f') out.push(e.b);
+    else out.push(e.b);
   }
   const cleaned = [];
   for (const p of out) {
@@ -193,7 +182,33 @@ function straighten(pts) {
   return cleaned.length >= 3 ? cleaned : pts;
 }
 
-function polygonArea(pts) {
+// Labels and arrows touch the outline and leave notches. A notch is two very
+// short edges in a row, so drop the vertex between them.
+function dropShortEdges(pts, frac) {
+  let cur = pts.slice();
+  for (let pass = 0; pass < 6; pass++) {
+    if (cur.length <= 4) break;
+    let per = 0;
+    for (let i = 0; i < cur.length; i++) {
+      const a = cur[i], b = cur[(i + 1) % cur.length];
+      per += Math.hypot(b[0] - a[0], b[1] - a[1]);
+    }
+    const min = per * frac;
+    const out = [];
+    for (let i = 0; i < cur.length; i++) {
+      const a = cur[(i - 1 + cur.length) % cur.length], b = cur[i], c = cur[(i + 1) % cur.length];
+      const d1 = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      const d2 = Math.hypot(c[0] - b[0], c[1] - b[1]);
+      if (d1 < min && d2 < min) continue;
+      out.push(b);
+    }
+    if (out.length === cur.length) break;
+    cur = out;
+  }
+  return cur.length >= 3 ? cur : pts;
+}
+
+export function polygonArea(pts) {
   let s = 0;
   for (let i = 0; i < pts.length; i++) {
     const a = pts[i], b = pts[(i + 1) % pts.length];
@@ -202,15 +217,215 @@ function polygonArea(pts) {
   return s / 2;
 }
 
+function segmentsCross(a, b, c, d) {
+  const d1 = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+  const d2 = (b[0] - a[0]) * (d[1] - a[1]) - (b[1] - a[1]) * (d[0] - a[0]);
+  const d3 = (d[0] - c[0]) * (a[1] - c[1]) - (d[1] - c[1]) * (a[0] - c[0]);
+  const d4 = (d[0] - c[0]) * (b[1] - c[1]) - (d[1] - c[1]) * (b[0] - c[0]);
+  return ((d1 > 0) !== (d2 > 0)) && ((d3 > 0) !== (d4 > 0));
+}
+
+export function selfIntersects(pts) {
+  const n = pts.length;
+  for (let i = 0; i < n; i++) {
+    for (let j = i + 1; j < n; j++) {
+      if (i === j || (i + 1) % n === j || (j + 1) % n === i) continue;
+      if (segmentsCross(pts[i], pts[(i + 1) % n], pts[j], pts[(j + 1) % n])) return true;
+    }
+  }
+  return false;
+}
+
+// How much of this boundary is actually drawn on: a shadow edge scores low,
+// a pen outline scores high.
+function drawnScore(boundary, ink, w, h) {
+  if (!boundary.length) return 0;
+  let hit = 0;
+  for (const [x, y] of boundary) {
+    let found = false;
+    for (let dy = -3; dy <= 3 && !found; dy++) {
+      for (let dx = -3; dx <= 3; dx++) {
+        const xx = x + dx, yy = y + dy;
+        if (xx < 0 || yy < 0 || xx >= w || yy >= h) continue;
+        if (ink[yy * w + xx]) { found = true; break; }
+      }
+    }
+    if (found) hit++;
+  }
+  return hit / boundary.length;
+}
+
+// A hand-drawn part is a single outline: every row of it is one run of pixels.
+// Reading those runs top to bottom gives an exact orthogonal profile, and a row
+// that splits into two runs means the outline has a hole or a branch, which this
+// reader cannot honestly model. Then it refuses.
+function bandsToPolygon(shape, w, comp) {
+  const runs = [];
+  for (let y = comp.minY; y <= comp.maxY; y++) {
+    let start = -1;
+    const row = [];
+    for (let x = comp.minX; x <= comp.maxX + 1; x++) {
+      const on = x <= comp.maxX && shape[y * w + x];
+      if (on && start < 0) start = x;
+      if (!on && start >= 0) { row.push([start, x - 1]); start = -1; }
+    }
+    if (!row.length) continue;
+    if (row.length > 1) {
+      // a small gap is a label stroke crossing the row; a big one is a hole
+      const span = row[row.length - 1][1] - row[0][0];
+      const gap = row[1][0] - row[0][1];
+      if (gap > span * 0.6) return { ok: false, reason: 'the outline has a hole or a second shape in it', at: { y, runs: row.length, gap, span } };
+    }
+    runs.push({ y, x0: row[0][0], x1: row[row.length - 1][1] });
+  }
+  if (runs.length < 6) return { ok: false, reason: 'shape too thin in the frame' };
+
+  // smooth the edges over a few rows so a wobbling pen does not become stairs
+  const smooth = runs.map((r, i) => {
+    const win = runs.slice(Math.max(0, i - 2), Math.min(runs.length, i + 3));
+    const m = (key) => win.map(q => q[key]).sort((a, b) => a - b)[Math.floor(win.length / 2)];
+    return { y: r.y, x0: m('x0'), x1: m('x1') };
+  });
+  runs.length = 0;
+  runs.push(...smooth);
+
+  // group rows with the same left and right edge into bands
+  const tol = Math.max(3, Math.round((comp.maxX - comp.minX) * 0.05));
+  const bands = [];
+  for (const r of runs) {
+    const last = bands[bands.length - 1];
+    if (last && Math.abs(r.x0 - last.x0) <= tol && Math.abs(r.x1 - last.x1) <= tol) {
+      last.y1 = r.y;
+      last.x0s.push(r.x0); last.x1s.push(r.x1);
+    } else {
+      bands.push({ y0: r.y, y1: r.y, x0: r.x0, x1: r.x1, x0s: [r.x0], x1s: [r.x1] });
+    }
+  }
+  if (bands.length < 2) return { ok: false, reason: 'the outline is a plain rectangle' };
+  const med = (a) => a.slice().sort((p, q) => p - q)[Math.floor(a.length / 2)];
+  bands.forEach(b => { b.x0 = med(b.x0s); b.x1 = med(b.x1s); });
+
+  const pts = [];
+  pts.push([bands[0].x0, bands[0].y0]);
+  for (let i = 0; i < bands.length; i++) {
+    const b = bands[i];
+    pts.push([b.x1, b.y0]);
+    const next = bands[i + 1];
+    if (next) {
+      if (next.x1 !== b.x1) pts.push([b.x1, next.y0]);
+      if (next.x0 !== b.x0) { /* handled on the way back up */ }
+    } else {
+      pts.push([b.x1, b.y1]);
+    }
+  }
+  for (let i = bands.length - 1; i >= 0; i--) {
+    const b = bands[i];
+    if (i < bands.length - 1) {
+      const next = bands[i + 1];
+      if (next.x0 !== b.x0) pts.push([next.x0, next.y0]);
+    }
+    pts.push([b.x0, b.y1]);
+    const prev = bands[i - 1];
+    if (prev && prev.x0 !== b.x0) pts.push([b.x0, b.y0]);
+  }
+
+  // drop repeated and collinear points
+  const clean = [];
+  for (const p of pts) {
+    const last = clean[clean.length - 1];
+    if (last && Math.abs(last[0] - p[0]) < 1 && Math.abs(last[1] - p[1]) < 1) continue;
+    clean.push(p);
+  }
+  if (clean.length > 3 && Math.abs(clean[0][0] - clean[clean.length - 1][0]) < 1 && Math.abs(clean[0][1] - clean[clean.length - 1][1]) < 1) clean.pop();
+  // drop points that sit on the straight line between their neighbours
+  for (let pass = 0; pass < 4; pass++) {
+    const out = [];
+    for (let i = 0; i < clean.length; i++) {
+      const a = clean[(i - 1 + clean.length) % clean.length], b = clean[i], c = clean[(i + 1) % clean.length];
+      const cross = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+      if (Math.abs(cross) < 4) continue;
+      out.push(b);
+    }
+    if (out.length === clean.length) break;
+    clean.length = 0; clean.push(...out);
+  }
+  if (clean.length < 4) return { ok: false, reason: 'the outline is a plain rectangle' };
+  // snap edges that are almost straight onto the axis
+  for (let i = 0; i < clean.length; i++) {
+    const a = clean[i], b = clean[(i + 1) % clean.length];
+    if (Math.abs(b[0] - a[0]) < 3) b[0] = a[0];
+    if (Math.abs(b[1] - a[1]) < 3) b[1] = a[1];
+  }
+
+  // final pass: no repeats, no collinear leftovers
+  for (let pass = 0; pass < 3; pass++) {
+    const out = [];
+    for (let i = 0; i < clean.length; i++) {
+      const b = clean[i], a = out[out.length - 1];
+      if (a && Math.abs(a[0] - b[0]) < 1.5 && Math.abs(a[1] - b[1]) < 1.5) continue;
+      out.push(b);
+    }
+    const out2 = [];
+    for (let i = 0; i < out.length; i++) {
+      const a = out[(i - 1 + out.length) % out.length], b = out[i], c = out[(i + 1) % out.length];
+      const cross = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+      if (Math.abs(cross) < 6) continue;
+      out2.push(b);
+    }
+    if (out2.length >= 4) { clean.length = 0; clean.push(...out2); } else break;
+  }
+
+  const xs = clean.map(p => p[0]), ys = clean.map(p => p[1]);
+  const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys);
+  return { ok: true, points: clean, minX, maxX, minY, maxY, width: maxX - minX, height: maxY - minY };
+}
+
 /**
  * Read the profile out of a photo.
- * Returns { points, width, height, corners, note } in image pixels, y up, or null.
+ * Returns { points, width, height, corners, drawn, reason } in image pixels,
+ * y up, or { ok: false, reason } when the photo cannot be read with confidence.
  */
-export function traceProfile(img) {
+export function debugInk(img, opts = {}) {
+  const nw = img.naturalWidth || img.width, nh = img.naturalHeight || img.height;
+  const maxSide = opts.maxSide || 900;
+  const s = Math.min(1, maxSide / Math.max(nw, nh));
+  const w = Math.round(nw * s), h = Math.round(nh * s);
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const ctx = c.getContext('2d', { willReadFrequently: true });
+  ctx.drawImage(img, 0, 0, w, h);
+  const data = ctx.getImageData(0, 0, w, h).data;
+  const gray = new Uint8Array(w * h), sat = new Uint8Array(w * h);
+  for (let i = 0, p = 0; i < data.length; i += 4, p++) {
+    const r = data[i], g = data[i + 1], b = data[i + 2];
+    gray[p] = (r * 0.299 + g * 0.587 + b * 0.114) | 0;
+    sat[p] = Math.max(r, g, b) - Math.min(r, g, b);
+  }
+  const mean = localMean(gray, w, h, Math.max(8, Math.round(w / 12)));
+  const out = ctx.createImageData(w, h);
+  for (let i = 0, p = 0; i < gray.length; i++, p += 4) {
+    const dark = gray[i] < mean[i] - 13;
+    const coloured = sat[i] > 26 && gray[i] < mean[i] - 3;
+    const on = dark || coloured;
+    out.data[p] = out.data[p + 1] = out.data[p + 2] = on ? 255 : 0;
+    out.data[p + 3] = 255;
+  }
+  const c2 = document.createElement('canvas'); c2.width = w; c2.height = h;
+  c2.getContext('2d').putImageData(out, 0, 0);
+  return c2.toDataURL('image/png');
+}
+
+/**
+ * Read the profile out of a photo.
+ * Returns { ok, points, width, height, corners, drawn } in image pixels, y up,
+ * or { ok: false, reason } when the photo cannot be read with confidence.
+ */
+export function traceProfile(img, opts = {}) {
   const nw = img.naturalWidth || img.width;
   const nh = img.naturalHeight || img.height;
   if (!nw || !nh) return null;
-  const s = Math.min(1, MAX_SIDE / Math.max(nw, nh));
+  const maxSide = opts.maxSide || 900;
+  const closeR = opts.closeR != null ? opts.closeR : 2;
+  const s = Math.min(1, maxSide / Math.max(nw, nh));
   const w = Math.max(60, Math.round(nw * s));
   const h = Math.max(60, Math.round(nh * s));
   const c = document.createElement('canvas');
@@ -220,49 +435,143 @@ export function traceProfile(img) {
   let data;
   try { data = ctx.getImageData(0, 0, w, h).data; } catch (e) { return null; }
 
+  const total0 = w * h;
   const gray = new Uint8Array(w * h);
+  const sat = new Uint8Array(w * h);
   for (let i = 0, p = 0; i < data.length; i += 4, p++) {
-    gray[p] = (data[i] * 0.299 + data[i + 1] * 0.587 + data[i + 2] * 0.114) | 0;
+    const r = data[i], g = data[i + 1], b = data[i + 2];
+    gray[p] = (r * 0.299 + g * 0.587 + b * 0.114) | 0;
+    sat[p] = Math.max(r, g, b) - Math.min(r, g, b);
   }
-  const soft = blur(gray, w, h);
-  const thr = otsu(soft);
-  let ink = new Uint8Array(w * h);
-  for (let i = 0; i < ink.length; i++) ink[i] = soft[i] < thr - 6 ? 1 : 0;
-  ink = dilate(ink, w, h, 1);
+  const mean = localMean(gray, w, h, Math.max(8, Math.round(w / 12)));
 
-  const outside = floodOutside(ink, w, h);
+  // Ink is darker than its surroundings, or coloured (a blue pen on grey paper).
+  const ink = new Uint8Array(w * h);
+  for (let i = 0; i < ink.length; i++) {
+    ink[i] = (gray[i] < mean[i] - 13) || (sat[i] > 26 && gray[i] < mean[i] - 3) ? 1 : 0;
+  }
+
+  // A pen outline is one thin closed curve. Labels and arrows are separate
+  // strokes, and some of them cross the shape; if every ink pixel were a wall
+  // they would cut the part into pieces. So the wall is the one ink component
+  // that is thin and spans the picture: a curve, not a blob.
+  const inkComps = components(ink, w, h);
+  const wall = new Uint8Array(w * h);
+  let wallFound = false;
+  // The pen is the darkest thing on the page; the page's own edge is a softer
+  // shadow. So among the thin, picture-sized strokes, the wall is the darkest.
+  let pick = null;
+  for (const cp of inkComps.slice(0, 25)) {
+    const bw = cp.maxX - cp.minX, bh = cp.maxY - cp.minY;
+    const boxArea = (bw + 1) * (bh + 1);
+    if (boxArea < total0 * 0.02) continue;
+    if (bw > w * 0.97 && bh > h * 0.97) continue;
+    if (cp.area / boxArea > 0.45) continue;
+    let sum = 0, n = 0;
+    for (let y = cp.minY; y <= cp.maxY; y++) {
+      for (let x = cp.minX; x <= cp.maxX; x++) {
+        const q = y * w + x;
+        if (ink[q]) { sum += gray[q]; n++; }
+      }
+    }
+    const avg = n ? sum / n : 255;
+    if (avg > 140) continue;
+    if (!pick || avg < pick.avg) pick = { cp, avg };
+  }
+  if (!pick) return { ok: false, reason: 'no drawn outline found' };
+  {
+    const seen = new Uint8Array(w * h);
+    const stack = [pick.cp.seed];
+    seen[pick.cp.seed] = 1;
+    while (stack.length) {
+      const j = stack.pop();
+      wall[j] = 1;
+      const x = j % w, y = (j - x) / w;
+      const nb = [x > 0 ? j - 1 : -1, x < w - 1 ? j + 1 : -1, y > 0 ? j - w : -1, y < h - 1 ? j + w : -1];
+      for (const k of nb) { if (k >= 0 && ink[k] && !seen[k]) { seen[k] = 1; stack.push(k); } }
+    }
+    wallFound = true;
+  }
+  if (!wallFound) return { ok: false, reason: 'no drawn outline found' };
+
+  const thick = dilate(wall, w, h, closeR);
+  const outside = floodOutside(thick, w, h);
   const shape = new Uint8Array(w * h);
-  for (let i = 0; i < shape.length; i++) shape[i] = outside[i] ? 0 : 1;
+  for (let i = 0; i < shape.length; i++) shape[i] = (!outside[i] && !thick[i]) ? 1 : 0;
 
-  const comps = components(shape, w, h);
-  if (!comps.length) return null;
-  const total = w * h;
-  // The paper itself can be enclosed by its own shadow. If the biggest region is
-  // nearly the whole frame, the part is the next one down.
-  let pick = comps[0];
-  if (pick.area > total * 0.62) {
-    const alt = comps.find(cp => cp.area > total * 0.02 && cp.area < total * 0.62);
-    if (alt) pick = alt;
+  if (opts.debugMask) {
+    const mm = ctx.createImageData(w, h);
+    for (let i = 0, p2 = 0; i < shape.length; i++, p2 += 4) {
+      const v = outside[i] ? 0 : (thick[i] ? 100 : 255);
+      mm.data[p2] = mm.data[p2 + 1] = mm.data[p2 + 2] = v;
+      mm.data[p2 + 3] = 255;
+    }
+    const cc = document.createElement('canvas'); cc.width = w; cc.height = h;
+    cc.getContext('2d').putImageData(mm, 0, 0);
+    return { ok: false, mask: cc.toDataURL('image/png'), reason: 'debug' };
   }
-  if (pick.area < total * 0.004) return null;
 
-  let pts = traceBoundary(shape, w, h, pick);
-  if (pts.length < 12) return null;
-  const per = pts.length;
-  pts = rdp(pts, Math.max(2, per * 0.012));
-  pts = straighten(pts);
-  if (pts.length < 3) return null;
+  const total = w * h;
+  const comps = components(shape, w, h).filter(cp => {
+    const a = cp.area;
+    if (a < total * 0.002 || a > total * 0.5) return false;
+    if ((cp.maxX - cp.minX) < 12 || (cp.maxY - cp.minY) < 12) return false;
+    return true;
+  });
+  if (!comps.length) return { ok: false, reason: 'the line does not close into a shape' };
 
-  const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
-  const minX = Math.min(...xs), maxX = Math.max(...xs);
-  const minY = Math.min(...ys), maxY = Math.max(...ys);
-  const width = maxX - minX, height = maxY - minY;
-  if (width < 8 || height < 8) return null;
+  // Try the enclosed regions largest first, and take the first one that is a
+  // clean single outline with its boundary actually drawn on.
+  const cands = comps.slice(0, 8).map(cp => ({ cp, box: (cp.maxX - cp.minX) * (cp.maxY - cp.minY) }))
+    .sort((a, b) => b.box - a.box);
+  let poly = null, chosen = null;
+  for (const { cp } of cands) {
+    const cw = cp.maxX - cp.minX, chh = cp.maxY - cp.minY;
+    if (cw < w * 0.15 || chh < h * 0.05) continue;
+    const boundary = traceBoundary(shape, w, h, cp);
+    if (boundary.length < 24) continue;
+    const drawn = drawnScore(boundary, wall, w, h);
+    if (drawn < 0.6) continue;
+    // fill any hole inside the part (a label stroke, an arrow) so every row is one run
+    const filled = new Uint8Array(shape);
+    const seen = new Uint8Array(w * h);
+    const stack = [];
+    for (let x = 0; x < w; x++) { stack.push(x, (h - 1) * w + x); }
+    for (let y = 0; y < h; y++) { stack.push(y * w, y * w + w - 1); }
+    while (stack.length) {
+      const q = stack.pop();
+      if (q < 0 || q >= w * h || filled[q] || seen[q]) continue;
+      seen[q] = 1;
+      const x = q % w, y = (q - x) / w;
+      if (x > 0) stack.push(q - 1);
+      if (x < w - 1) stack.push(q + 1);
+      if (y > 0) stack.push(q - w);
+      if (y < h - 1) stack.push(q + w);
+    }
+    for (let k = 0; k < filled.length; k++) if (!seen[k] && !filled[k]) filled[k] = 1;
+    const p2 = bandsToPolygon(filled, w, cp);
+    if (p2.ok && p2.points.length >= 4 && p2.points.length <= 24
+        && cp.area / ((cw + 1) * (chh + 1)) > 0.2) { poly = p2; chosen = { cp, drawn }; break; }
+    if (!poly) poly = p2; // remember the first failure reason
+  }
+  if (!poly || !poly.ok) return { ok: false, reason: (poly && poly.reason) || 'no closed outline found' };
 
-  // centre it, flip y so the model is not upside down
+  const pts = poly.points;
+  const width = poly.width, height = poly.height;
+  const minX = poly.minX, maxX = poly.maxX, minY = poly.minY, maxY = poly.maxY;
+  if (width < 10 || height < 10) return { ok: false, reason: 'shape too small in the frame' };
+
   const cx = (minX + maxX) / 2, cy = (minY + maxY) / 2;
   const out = pts.map(([x, y]) => [x - cx, cy - y]);
   if (polygonArea(out) < 0) out.reverse();
-
-  return { points: out, width, height, corners: out.length };
+  return {
+    ok: true,
+    points: out,
+    width,
+    height,
+    corners: out.length,
+    center: [cx, cy],
+    drawn: chosen ? chosen.drawn : 1,
+    reason: ''
+  };
 }
