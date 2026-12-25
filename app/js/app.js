@@ -73,7 +73,7 @@ function paintHome() {
   const all = lectures();
   const last = all[0];
   if (last) {
-    $('#cover-course').textContent = [last.course, last.code].filter(Boolean).join(' · ') || 'Lecture';
+    $('#cover-course').textContent = last.code || '';
     fitOneLine($('#cover-course'), 8.5, 6);
     const secs = Number(last.duration);
     const mins = Number.isFinite(secs) && secs > 0 ? Math.max(1, Math.round(secs / 60)) : null;
@@ -112,7 +112,7 @@ function paintShelf(all) {
     return;
   }
   host.innerHTML = all.slice(0, 12).map(l => {
-    const course = [l.course, l.code].filter(Boolean).join(' · ') || 'Lecture';
+    const course = l.course || 'Lecture';
     const secs = Number(l.duration);
     const mins = Number.isFinite(secs) && secs > 0 ? Math.max(1, Math.round(secs / 60)) : null;
     return `<div class="shelf-book" data-id="${l.id}">
@@ -120,7 +120,7 @@ function paintShelf(all) {
       <div class="bk-face">
         <div class="bk-course">${escapeHtml(course)}</div>
         <div class="bk-title">${escapeHtml(l.title || 'Lecture')}</div>
-        <div class="bk-foot">${escapeHtml([fmtShort(l.date), mins ? mins + ' min' : 'length unknown'].filter(Boolean).join(' · '))}</div>
+        <div class="bk-foot">${escapeHtml([fmtBookDate(l.date), mins ? mins + ' min' : 'no length'].filter(Boolean).join(' · '))}</div>
       </div>
     </div>`;
   }).join('');
@@ -134,13 +134,13 @@ function paintShelf(all) {
     words.forEach(wd => {
       const probe = document.createElement('span');
       probe.textContent = wd;
-      probe.style.cssText = 'position:absolute;visibility:hidden;white-space:nowrap;font:inherit;font-size:16px';
+      probe.style.cssText = 'position:absolute;visibility:hidden;white-space:nowrap;font:inherit;font-size:12px';
       t.parentElement.appendChild(probe);
       widest = Math.max(widest, probe.getBoundingClientRect().width);
       probe.remove();
     });
-    let size = 16;
-    if (widest > avail) size = Math.max(9, Math.floor((16 * avail) / widest));
+    let size = 12;
+    if (widest > avail) size = Math.max(8, Math.floor((12 * avail) / widest));
     t.style.fontSize = size + 'px';
   });
   host.querySelectorAll('.shelf-book').forEach(el => {
@@ -174,6 +174,11 @@ function termOf(d) {
   const m = dt.getMonth() + 1;
   const season = (m >= 9 || m === 1) ? 'Fall' : (m >= 2 && m <= 6) ? 'Spring' : 'Summer';
   return `${season} ${dt.getFullYear()}`;
+}
+function fmtBookDate(d) {
+  if (!d) return '';
+  const dt = new Date(d + 'T00:00:00');
+  return isNaN(dt) ? d : dt.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }).toUpperCase();
 }
 function fmtShort(d) {
   if (!d) return '';
