@@ -128,52 +128,70 @@ function paintPart() {
   if (dims) dims.textContent = `${spec.L} × ${spec.H} × ${spec.T}`;
 }
 
+function shortName(f) {
+  const b = String(f || '').split(/[\\/]/).pop();
+  return b.length > 26 ? b.slice(0, 23) + '…' : b;
+}
+
 function paintShelf(all) {
   const host = $('#shelf');
+  const cnt = $('#lec-count');
+  const n = $('#n-lec');
+  if (n) n.textContent = all.length;
+  if (cnt) cnt.textContent = all.length ? `${all.length} lecture${all.length === 1 ? '' : 's'}` : 'no lectures yet';
   if (!host) return;
   if (!all.length) {
-    host.innerHTML = '<div class="shelf-empty">Nothing on the shelf yet. Record a lecture and it lands here, as a book.</div>';
+    host.innerHTML = '<div class="lec-empty">Nothing here yet. Record a lecture or add one from a file, and it lands here as its own notebook, holding its own sources.</div>';
     return;
   }
   host.innerHTML = all.slice(0, 12).map(l => {
-    const course = l.course || 'Lecture';
     const secs = Number(l.duration);
     const mins = Number.isFinite(secs) && secs > 0 ? Math.max(1, Math.round(secs / 60)) : null;
-    return `<div class="shelf-book" data-id="${l.id}">
-      <div class="bk-spine"><span>${escapeHtml(l.title || 'Lecture')}</span></div>
-      <div class="bk-face">
-        <div class="bk-course">${escapeHtml(course)}</div>
-        <div class="bk-title">${escapeHtml(l.title || 'Lecture')}</div>
-        <div class="bk-foot">${escapeHtml([fmtBookDate(l.date), mins ? mins + ' min' : 'no length'].filter(Boolean).join(' · '))}</div>
-      </div>
-    </div>`;
+    const lines = Array.isArray(l.segments) ? l.segments.length : 0;
+    const srcs = [];
+    if (mins) srcs.push('Recording · ' + mins + ' min');
+    if (l.source) srcs.push(shortName(l.source));
+    if (lines) srcs.push('Transcript · ' + lines + ' lines');
+    if (!srcs.length) srcs.push('No sources yet');
+    const meta = [l.code || l.course || 'Lecture', fmtBookDate(l.date), mins ? mins + ' min' : null].filter(Boolean).join(' · ');
+    return `<article class="lec-card" data-id="${l.id}">
+      <h3>${escapeHtml(l.title || 'Lecture')}</h3>
+      <div class="lm">${escapeHtml(meta)}</div>
+      <div class="srcs">${srcs.map(x => `<span>${escapeHtml(x)}</span>`).join('')}</div>
+      <div class="acts"><button data-open="${l.id}">Open</button><button class="ghost" data-ask="${l.id}">Ask this notebook</button></div>
+    </article>`;
   }).join('');
-  // Titles have to fit the cover whatever their length: measure the longest word,
-  // then step the size down until that word fits inside the frame.
-  host.querySelectorAll('.bk-title').forEach(t => {
-    const avail = t.clientWidth;
-    if (!avail) return;
-    const words = (t.textContent || '').split(/\s+/).filter(Boolean);
-    let widest = 0;
-    words.forEach(wd => {
-      const probe = document.createElement('span');
-      probe.textContent = wd;
-      probe.style.cssText = 'position:absolute;visibility:hidden;white-space:nowrap;font:inherit;font-size:12px';
-      t.parentElement.appendChild(probe);
-      widest = Math.max(widest, probe.getBoundingClientRect().width);
-      probe.remove();
-    });
-    let size = 12;
-    if (widest > avail) size = Math.max(8, Math.floor((12 * avail) / widest));
-    t.style.fontSize = size + 'px';
-  });
-  host.querySelectorAll('.shelf-book').forEach(el => {
-    el.addEventListener('click', () => {
-      const l = lectures().find(x => x.id === el.dataset.id);
-      if (l) openBook(l);
-    });
+  host.querySelectorAll('.lec-card').forEach(el => {
+    const l = all.find(x => x.id === el.dataset.id);
+    if (!l) return;
+    el.querySelector('h3').addEventListener('click', () => openBook(l));
+    el.querySelector('[data-open]').addEventListener('click', () => openBook(l));
+    el.querySelector('[data-ask]').addEventListener('click', () => askFromCard(l));
   });
 }
+
+function askFromCard(l) {
+  openBook(l);
+  const c = $('#book-closed'), o = $('#book-open');
+  if (c) c.style.display = 'none';
+  if (o) o.style.display = 'flex';
+  switchTab('ask');
+}
+
+/* the two areas: counted tabs, one obvious step between them */
+(function areaTabs() {
+  const tabs = $$('#swtabs .swtab');
+  if (!tabs.length) return;
+  tabs.forEach(t => t.addEventListener('click', () => {
+    tabs.forEach(x => x.classList.toggle('on', x === t));
+    const want = t.dataset.area;
+    const note = $('#area-note');
+    if (note) note.textContent = want === 'lec' ? 'Every lecture keeps its own sources' : 'Every sheet keeps its own dimensions and export';
+    const target = want === 'lec' ? $('#area-lec') : $('#area-dwg');
+    if (target && window.matchMedia('(max-width: 880px)').matches) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }));
+})();
+
 $('#shelf-new') && $('#shelf-new').addEventListener('click', () => show('setup'));
 
 /* ---------- a lecture that arrives as a file ---------- */
@@ -225,6 +243,10 @@ function paintParts() {
   const list = parts();
   const cnt = $('#sheet-parts');
   const rng = $('#sheet-range');
+  const nd = $('#n-dwg');
+  const dc = $('#dwg-count');
+  if (nd) nd.textContent = list.length;
+  if (dc) dc.textContent = list.length ? `${list.length} sheet${list.length === 1 ? '' : 's'}` : 'no sheets yet';
   if (cnt) cnt.textContent = list.length ? `${list.length} part${list.length === 1 ? '' : 's'}` : 'No parts yet';
   if (rng) rng.textContent = rangeLabel(list);
   if (!host) return;

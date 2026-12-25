@@ -458,3 +458,47 @@ html[data-theme="dark"] .theme-tgl .dot::after{opacity:0}
 /* licence line in the drawing tool's foot */
 .lic{margin:10px 0 0;font-size:11.5px;line-height:1.6;color:var(--mute);letter-spacing:.01em}
 .lic a{color:inherit;text-decoration:underline;text-underline-offset:2px}
+
+/* ---------- home: two areas, kept apart ---------- */
+.legacy{display:none!important}
+.tabs-row{max-width:1180px;width:100%;margin:0 auto;padding:18px clamp(18px,4vw,56px) 0;display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap}
+.swtabs{display:flex;gap:6px}
+.swtab{font-size:9.5px;letter-spacing:.18em;text-transform:uppercase;padding:10px 16px;border:1px solid var(--ink);background:transparent;color:var(--ink);cursor:pointer;display:flex;gap:8px;align-items:center;font-family:inherit}
+.swtab .n{opacity:.5;font-size:8.5px}
+.swtab.on{background:var(--ink);color:var(--paper)}
+.areas{display:grid;grid-template-columns:minmax(0,1fr) 420px;max-width:1180px;width:100%;margin:0 auto;padding:14px clamp(18px,4vw,56px) 40px;align-items:start}
+.area{min-width:0;padding-top:12px;border-top:2px solid var(--ink)}
+.area.lec{padding-right:32px;border-right:1px solid var(--rule)}
+.area.dwg{padding-left:32px}
+.zone-h{display:flex;justify-content:space-between;align-items:baseline;padding-bottom:10px;border-bottom:1px solid var(--rule);margin-bottom:2px}
+.zone-h .zl{font-size:9px;letter-spacing:.22em;text-transform:uppercase;color:var(--muted)}
+.zone-h .zr{font-size:8.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--faint);white-space:nowrap}
+.lec-card{padding:20px 0;border-bottom:1px dotted var(--rule)}
+.lec-card:last-child{border-bottom:0}
+.lec-card h3{font-family:"Playfair Display",Georgia,serif;font-weight:500;font-size:clamp(19px,1.9vw,23px);margin:0 0 6px;letter-spacing:-.01em;color:var(--ink);cursor:pointer}
+.lec-card .lm{font-size:9px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.lec-card .srcs{display:flex;gap:6px;flex-wrap:wrap;margin:12px 0 13px}
+.lec-card .srcs span{font-size:8px;letter-spacing:.1em;text-transform:uppercase;padding:4px 7px;border:1px solid var(--rule);color:var(--muted);white-space:nowrap}
+.lec-card .acts{display:flex;gap:18px;align-items:center}
+.lec-card .acts button{background:none;border:0;padding:0 0 2px;cursor:pointer;font-family:inherit;font-size:9px;letter-spacing:.16em;text-transform:uppercase;color:var(--accent);border-bottom:1px solid var(--accent)}
+.lec-card .acts button.ghost{color:var(--muted);border-color:transparent}
+.lec-empty{padding:26px 0;font-size:13px;color:var(--muted);line-height:1.6;max-width:340px}
+.area-foot{display:flex;gap:18px;align-items:center;padding-top:18px;flex-wrap:wrap}
+.area.dwg .parts{display:grid;grid-template-columns:1fr;gap:0;margin:0}
+.area.dwg .part{border:0;border-bottom:1px dotted var(--rule);border-radius:0;box-shadow:none;background:transparent;padding:15px 0;display:flex;gap:13px;align-items:center;transform:none}
+.area.dwg .part:hover{transform:none;box-shadow:none}
+.area.dwg .part .thumb{width:98px;flex:0 0 98px;border:1px solid var(--rule);background:var(--thumb-bg);display:flex;align-items:center;justify-content:center;padding:6px}
+.area.dwg .part .meta{flex:1;min-width:0}
+.area.dwg .part .nm{font-size:13px;color:var(--ink)}
+.area.dwg .part .dt,.area.dwg .part .dm{font-size:8.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-top:3px}
+.area.dwg .parts-empty{padding:26px 0;font-size:13px;color:var(--muted);line-height:1.6;max-width:320px}
+@media (max-width:880px){
+  .areas{grid-template-columns:1fr;padding-bottom:30px}
+  .area.lec{border-right:0;padding-right:0}
+  .area.dwg{padding-left:0;margin-top:28px}
+}
+
+.home-base{position:fixed;left:0;right:0;bottom:0;display:flex;justify-content:space-between;gap:16px;
+  padding:13px clamp(18px,4vw,56px) 14px;border-top:1px solid var(--rule);background:var(--bg);
+  font-size:8.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--faint)}
+@media (max-width:880px){.home-base{position:static;margin-top:10px}}

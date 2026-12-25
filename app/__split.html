@@ -1,0 +1,336 @@
+<!doctype html><html><head><meta charset="utf-8">
+<link rel="stylesheet" href="assets/fonts/fonts.css">
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{font-family:"IBM Plex Sans",sans-serif;color:#14171A;background:#fff;-webkit-font-smoothing:antialiased}
+.mono{font-family:"IBM Plex Mono",monospace}
+.serif{font-family:"Playfair Display",Georgia,serif}
+.s{width:1280px;height:900px;display:none;position:relative;overflow:hidden}
+.s.on{display:block}
+button{font:inherit;cursor:pointer}
+.chip{font-family:"IBM Plex Mono",monospace;font-size:8px;letter-spacing:.1em;padding:3px 6px;border:1px solid #D6D9DB;color:#5A6066;white-space:nowrap}
+.th{width:104px;height:66px;border:1px solid #E1E3E5;background:#fff;display:flex;align-items:center;justify-content:center;flex:0 0 104px}
+.th svg{width:88px;height:auto}
+
+/* ============ 1 · notebook sheet with a divider ============ */
+#s1{background:#FBFBFA;padding:40px 0}
+#s1 .sheet{position:relative;width:1180px;height:820px;margin:0 auto;background:#fff;border:1px solid #E3E5E7;box-shadow:0 18px 50px rgba(17,19,21,.09);display:flex;flex-direction:column}
+#s1 .top{display:flex;justify-content:space-between;align-items:flex-end;padding:26px 40px 18px}
+#s1 .brand{display:flex;align-items:baseline;gap:12px}
+#s1 .brand .w{font-family:"Playfair Display",Georgia,serif;font-size:26px;letter-spacing:-.01em}
+#s1 .brand .t{font-size:11.5px;color:#7C8288}
+#s1 .tabs{display:flex;gap:6px}
+#s1 .tab{font-family:"IBM Plex Mono",monospace;font-size:9.5px;letter-spacing:.18em;text-transform:uppercase;padding:10px 18px;border:1px solid #14171A;background:#fff;color:#14171A;display:flex;gap:8px;align-items:center}
+#s1 .tab .n{opacity:.5;font-size:8.5px}
+#s1 .tab.on{background:#14171A;color:#fff}
+#s1 .body{flex:1;display:grid;grid-template-columns:1fr 402px;border-top:2px solid #14171A}
+#s1 .zone{padding:22px 40px 0;position:relative}
+#s1 .zone.r{border-left:1px solid #E3E5E7;background:#FCFCFB;padding-left:30px;padding-right:26px}
+#s1 .zh{display:flex;justify-content:space-between;align-items:baseline;padding-bottom:9px;border-bottom:1px solid #E3E5E7;margin-bottom:4px}
+#s1 .zh .l{font-family:"IBM Plex Mono",monospace;font-size:9px;letter-spacing:.22em;text-transform:uppercase;color:#8A9095}
+#s1 .zh .r{font-family:"IBM Plex Mono",monospace;font-size:8.5px;letter-spacing:.1em;color:#B0B5BA}
+#s1 .nb{padding:28px 0;border-bottom:1px dotted #D6D9DB}
+#s1 .nb h3{font-family:"Playfair Display",Georgia,serif;font-weight:500;font-size:22px;margin:0 0 5px;letter-spacing:-.01em}
+#s1 .nb .meta{font-family:"IBM Plex Mono",monospace;font-size:9px;letter-spacing:.1em;color:#8A9095;text-transform:uppercase}
+#s1 .nb .srcs{display:flex;gap:6px;margin:11px 0 12px;flex-wrap:wrap}
+#s1 .nb .go{display:flex;gap:18px;font-family:"IBM Plex Mono",monospace;font-size:9px;letter-spacing:.14em;text-transform:uppercase;color:#14171A}
+#s1 .nb .go span{border-bottom:1px solid #14171A;padding-bottom:2px}
+#s1 .ask{margin-top:auto;display:flex;gap:0;border:1px solid #14171A;margin-bottom:26px}
+#s1 .ask input{flex:1;border:0;padding:13px 14px;font-size:13.5px;font-family:inherit;outline:0}
+#s1 .ask button{background:#14171A;color:#fff;border:0;padding:0 22px;font-family:"IBM Plex Mono",monospace;font-size:9px;letter-spacing:.16em;text-transform:uppercase}
+#s1 .zone.l{display:flex;flex-direction:column}
+#s1 .dz{padding:22px 0;border-bottom:1px dotted #D6D9DB;display:flex;gap:12px}
+#s1 .dz .txt{flex:1;min-width:0}
+#s1 .dz h4{margin:0 0 4px;font-size:13px;font-weight:600}
+#s1 .dz .dim{font-family:"IBM Plex Mono",monospace;font-size:9.5px;letter-spacing:.06em;color:#5A6066}
+#s1 .dz .acts{display:flex;gap:10px;margin-top:7px;font-family:"IBM Plex Mono",monospace;font-size:8.5px;letter-spacing:.12em;text-transform:uppercase}
+#s1 .dz .acts .a1{color:#C2410C;border-bottom:1px solid rgba(194,65,12,.45);padding-bottom:1px}
+#s1 .dz .acts .a2{color:#8A9095}
+#s1 .foot{border-top:1px solid #E3E5E7;padding:12px 40px;display:flex;justify-content:space-between;font-family:"IBM Plex Mono",monospace;font-size:8.5px;letter-spacing:.14em;text-transform:uppercase;color:#8A9095}
+#s1 .foot b{color:#14171A;font-weight:400}
+#s1 .recent{margin-top:18px;border-top:1px solid #E3E5E7;padding-top:12px}
+#s1 .recent .rh{font-family:"IBM Plex Mono",monospace;font-size:8.5px;letter-spacing:.18em;text-transform:uppercase;color:#8A9095;margin-bottom:6px}
+#s1 .rq{display:flex;justify-content:space-between;gap:14px;font-size:13px;padding:13px 0;border-bottom:1px dotted #E4E6E8;color:#23272B}
+#s1 .rq .c{font-family:"IBM Plex Mono",monospace;font-size:8.5px;letter-spacing:.1em;color:#C2410C;white-space:nowrap}
+#s1 .trace{margin-top:16px;border:1px dashed #C9CDD1;padding:15px;display:flex;align-items:center;justify-content:center;gap:9px;font-family:"IBM Plex Mono",monospace;font-size:8.5px;letter-spacing:.14em;text-transform:uppercase;color:#8A9095}
+#s1 .units{margin-top:18px;border-top:1px solid #E3E5E7;padding-top:12px}
+#s1 .units .uh{font-family:"IBM Plex Mono",monospace;font-size:8.5px;letter-spacing:.18em;text-transform:uppercase;color:#8A9095;margin-bottom:4px}
+#s1 .units .ur{display:flex;justify-content:space-between;font-family:"IBM Plex Mono",monospace;font-size:9.5px;padding:10px 0;border-bottom:1px dotted #E4E6E8;color:#23272B}
+#s1 .units .ur span:first-child{color:#8A9095;letter-spacing:.1em;text-transform:uppercase;font-size:8.5px}
+#s1 .exp{margin-top:16px;border-top:1px solid #E3E5E7;padding-top:12px;font-family:"IBM Plex Mono",monospace;font-size:8.5px;letter-spacing:.12em;color:#8A9095;text-transform:uppercase}
+
+/* ============ 2 · drafting sheet, two bands ============ */
+#s2{background:#F4F5F5;padding:34px}
+#s2 .sheet{position:relative;width:1212px;height:832px;background:#fff;border:2px solid #14171A;
+  background-image:linear-gradient(to right,rgba(20,23,26,.045) 1px,transparent 1px),linear-gradient(to bottom,rgba(20,23,26,.045) 1px,transparent 1px);
+  background-size:20px 20px;padding:40px 44px;display:flex;flex-direction:column;gap:0}
+#s2 .frame{position:absolute;inset:13px;border:1px solid rgba(20,23,26,.45);pointer-events:none}
+#s2 .band{position:relative}
+#s2 .bh{display:flex;align-items:baseline;justify-content:space-between;padding-bottom:8px;border-bottom:1px solid #14171A;margin-bottom:14px}
+#s2 .bh .l{font-family:"IBM Plex Mono",monospace;font-size:9px;letter-spacing:.2em;text-transform:uppercase}
+#s2 .bh .l b{background:#14171A;color:#fff;padding:3px 7px;margin-right:9px;font-weight:400}
+#s2 .bh .r{font-family:"IBM Plex Mono",monospace;font-size:8.5px;letter-spacing:.12em;text-transform:uppercase;color:#8A9095;display:flex;gap:16px;align-items:center}
+#s2 .sw{font-family:"IBM Plex Mono",monospace;font-size:8.5px;letter-spacing:.12em;text-transform:uppercase;border:1px solid #14171A;background:#fff;padding:6px 10px}
+#s2 .nbs{display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px}
+#s2 .nbc{border:1px solid #14171A;padding:14px 15px;background:#fff;display:flex;flex-direction:column;min-height:214px}
+#s2 .nbc h3{margin:0 0 3px;font-size:16px;font-weight:600;letter-spacing:-.01em}
+#s2 .nbc .m{font-family:"IBM Plex Mono",monospace;font-size:8.5px;letter-spacing:.1em;color:#8A9095;text-transform:uppercase}
+#s2 .nbc .rl{display:flex;justify-content:space-between;font-family:"IBM Plex Mono",monospace;font-size:8.5px;letter-spacing:.06em;padding:5px 0;border-bottom:1px dotted rgba(20,23,26,.3);color:#3B4045}
+#s2 .nbc .rl:first-of-type{margin-top:10px;border-top:1px dotted rgba(20,23,26,.3)}
+#s2 .nbc .f{margin-top:auto;display:flex;justify-content:space-between;align-items:center;padding-top:10px}
+#s2 .nbc .f .q{font-family:"IBM Plex Mono",monospace;font-size:8.5px;letter-spacing:.12em;text-transform:uppercase;color:#C2410C;border-bottom:1px solid rgba(194,65,12,.4);padding-bottom:1px}
+#s2 .nbc.add{border-style:dashed;align-items:center;justify-content:center;color:#8A9095;gap:8px;text-align:center}
+#s2 .nbc.add .big{font-size:22px;color:#B0B5BA}
+#s2 .nbc.add .t{font-family:"IBM Plex Mono",monospace;font-size:8.5px;letter-spacing:.14em;text-transform:uppercase}
+#s2 .divider{display:flex;align-items:center;gap:14px;margin:26px 0 22px}
+#s2 .divider .line{flex:1;height:1px;background:#14171A}
+#s2 .divider .mid{font-family:"IBM Plex Mono",monospace;font-size:8px;letter-spacing:.2em;text-transform:uppercase;color:#8A9095}
+#s2 table.reg{width:100%;border-collapse:collapse;font-family:"IBM Plex Mono",monospace;font-size:9px}
+#s2 table.reg th{text-align:left;font-weight:400;font-size:8px;letter-spacing:.16em;text-transform:uppercase;color:#8A9095;padding:0 0 6px;border-bottom:1px solid #14171A}
+#s2 table.reg td{padding:11px 0;border-bottom:1px dotted rgba(20,23,26,.3);vertical-align:middle}
+#s2 table.reg td.n{font-size:12.5px;font-family:"IBM Plex Sans",sans-serif;font-weight:600;letter-spacing:0}
+#s2 table.reg td.a{text-align:right}
+#s2 table.reg .op{font-family:"IBM Plex Mono",monospace;font-size:8px;letter-spacing:.14em;text-transform:uppercase;border:1px solid #14171A;padding:6px 9px;background:#fff;margin-left:6px;white-space:nowrap}
+#s2 table.reg .op.p{background:#C2410C;border-color:#C2410C;color:#fff}
+#s2 .dbody{display:grid;grid-template-columns:1fr 322px;gap:30px;margin-top:2px}
+#s2 .pv{border:1px solid #14171A;padding:13px 14px;background:#fff}
+#s2 .pv .ph{font-family:"IBM Plex Mono",monospace;font-size:7.5px;letter-spacing:.16em;text-transform:uppercase;color:#8A9095;padding-bottom:6px;border-bottom:1px solid rgba(20,23,26,.3)}
+#s2 .pv svg{width:100%;height:auto;margin:10px 0 6px;display:block}
+#s2 .pv .row{display:flex;justify-content:space-between;font-family:"IBM Plex Mono",monospace;font-size:8.5px;padding:5px 0;border-bottom:1px dotted rgba(20,23,26,.25)}
+#s2 .pv .row span:first-child{color:#8A9095;letter-spacing:.1em;text-transform:uppercase}
+#s2 .pv .ops{margin-top:11px;display:flex;gap:6px}
+#s2 .pv .ops .op{margin:0}
+#s2 .tb{position:absolute;right:0;bottom:0;width:400px;border:1px solid #14171A;background:#fff;display:grid;grid-template-columns:1fr 1fr 1fr;font-family:"IBM Plex Mono",monospace;font-size:9px}
+#s2 .tb div{padding:6px 8px;border-right:1px solid rgba(20,23,26,.3);border-bottom:1px solid rgba(20,23,26,.3)}
+#s2 .tb b{display:block;font-size:7px;letter-spacing:.16em;color:#8A9095;font-weight:400;margin-bottom:2px}
+
+/* ============ 3 · dark workbench with grouped rail ============ */
+#s3{background:#0E1114;display:flex;color:#E8EAE6}
+#s3 .rail{width:258px;flex:0 0 258px;border-right:1px solid #24282C;padding:22px 14px;display:flex;flex-direction:column;gap:22px}
+#s3 .brand .w{font-family:"Playfair Display",Georgia,serif;font-size:22px;color:#F2F3F1}
+#s3 .brand .t{font-family:"IBM Plex Mono",monospace;font-size:8px;letter-spacing:.14em;text-transform:uppercase;color:#6E767C;margin-top:5px}
+#s3 .grp .gh{display:flex;justify-content:space-between;align-items:center;font-family:"IBM Plex Mono",monospace;font-size:8px;letter-spacing:.18em;text-transform:uppercase;color:#7D858B;padding:0 6px 8px}
+#s3 .grp .gh .plus{color:#6E767C;font-size:12px}
+#s3 .it{padding:9px 10px;border-radius:3px;margin-bottom:2px;border-left:2px solid transparent}
+#s3 .it.on{background:#1B1F23;border-left-color:#E2601F}
+#s3 .it .t{font-size:12.5px;color:#E8EAE6;line-height:1.3}
+#s3 .it .m{font-family:"IBM Plex Mono",monospace;font-size:8px;letter-spacing:.08em;color:#7D858B;margin-top:3px;text-transform:uppercase}
+#s3 .it.sheet .t{font-size:12px}
+#s3 .main{flex:1;display:flex;flex-direction:column;min-width:0}
+#s3 .top{display:flex;justify-content:space-between;align-items:flex-start;padding:26px 34px 16px;border-bottom:1px solid #1E2226}
+#s3 .top h1{font-family:"Playfair Display",Georgia,serif;font-weight:500;font-size:27px;margin:0 0 6px;color:#F2F3F1}
+#s3 .top .m{font-family:"IBM Plex Mono",monospace;font-size:8.5px;letter-spacing:.14em;text-transform:uppercase;color:#7D858B}
+#s3 .top .sw{display:flex;border:1px solid #2C3136;border-radius:3px;overflow:hidden}
+#s3 .top .sw span{font-family:"IBM Plex Mono",monospace;font-size:8.5px;letter-spacing:.14em;text-transform:uppercase;padding:8px 13px;color:#A8AEB3}
+#s3 .top .sw span.on{background:#E2601F;color:#fff}
+#s3 .q{padding:22px 34px 0}
+#s3 .q .field{display:flex;border:1px solid #2C3136;background:#15191D;border-radius:3px}
+#s3 .q .field .ph{flex:1;padding:13px 15px;font-size:13.5px;color:#8D949A}
+#s3 .q .field button{background:#E2601F;border:0;color:#fff;font-family:"IBM Plex Mono",monospace;font-size:9px;letter-spacing:.14em;text-transform:uppercase;padding:0 20px}
+#s3 .q .srcs{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap}
+#s3 .q .srcs .c{font-family:"IBM Plex Mono",monospace;font-size:8px;letter-spacing:.1em;color:#A8AEB3;border:1px solid #2C3136;padding:4px 8px;border-radius:2px}
+#s3 .q .hint{margin-top:16px;font-size:13px;line-height:1.7;color:#A8AEB3;max-width:640px}
+#s3 .q .hint b{color:#E8EAE6}
+#s3 .rl2{padding:0 34px}
+#s3 .rl2 .h{font-family:"IBM Plex Mono",monospace;font-size:8px;letter-spacing:.18em;text-transform:uppercase;color:#7D858B;margin:26px 0 4px}
+#s3 .srcrow{display:flex;justify-content:space-between;align-items:baseline;gap:14px;padding:10px 0;border-bottom:1px solid #1B1F23}
+#s3 .srcrow .k{font-family:"IBM Plex Mono",monospace;font-size:8px;letter-spacing:.14em;color:#E2601F;width:42px;flex:0 0 42px}
+#s3 .srcrow .t{font-size:12.5px;color:#E8EAE6;flex:1}
+#s3 .srcrow .m{font-family:"IBM Plex Mono",monospace;font-size:8px;letter-spacing:.1em;color:#7D858B}
+#s3 .rl2 .rq{display:flex;justify-content:space-between;gap:16px;font-size:12.5px;color:#C7CBC9;padding:9px 0;border-bottom:1px solid #1B1F23}
+#s3 .rl2 .rq .c{font-family:"IBM Plex Mono",monospace;font-size:8px;letter-spacing:.1em;color:#E2601F;white-space:nowrap}
+#s3 .sheets{margin-top:auto;border-top:1px solid #1E2226;padding:16px 34px 20px;background:#0B0E11}
+#s3 .sheets .sh{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:12px}
+#s3 .sheets .sh .l{font-family:"IBM Plex Mono",monospace;font-size:8px;letter-spacing:.2em;text-transform:uppercase;color:#7D858B}
+#s3 .sheets .sh .r{font-family:"IBM Plex Mono",monospace;font-size:8px;letter-spacing:.12em;text-transform:uppercase;color:#6E767C}
+#s3 .srow{display:flex;gap:14px}
+#s3 .sc{flex:1;border:1px solid #24282C;background:#14181C;border-radius:3px;padding:11px 12px;display:flex;gap:12px;align-items:center}
+#s3 .sc .th{width:78px;height:52px;flex:0 0 78px;border-color:#24282C;background:#0E1114}
+#s3 .sc .th svg{width:64px;stroke:#C7CBC9}
+#s3 .sc .t{font-size:12.5px;color:#E8EAE6}
+#s3 .sc .d{font-family:"IBM Plex Mono",monospace;font-size:8px;letter-spacing:.08em;color:#7D858B;margin-top:4px}
+#s3 .sc .op{font-family:"IBM Plex Mono",monospace;font-size:8px;letter-spacing:.12em;text-transform:uppercase;border:1px solid #2C3136;color:#C7CBC9;padding:5px 8px;border-radius:2px;background:none;white-space:nowrap}
+#s3 .sc .op.p{border-color:#E2601F;color:#E2601F}
+</style></head><body>
+
+<!-- ================= 1 ================= -->
+<section class="s" id="s1"><div class="sheet">
+  <div class="top">
+    <div class="brand"><span class="w">Datum</span><span class="t">A lecture becomes a notebook. A drawing becomes a part.</span></div>
+    <div class="tabs">
+      <button class="tab on">Lectures <span class="n">2</span></button>
+      <button class="tab">Drawings <span class="n">2</span></button>
+    </div>
+  </div>
+  <div class="body">
+    <div class="zone l">
+      <div class="zh"><span class="l">Lectures · notebooks you ask</span><span class="r">2 notebooks · 5 sources</span></div>
+      <div class="nb">
+        <h3>Signals and sampling</h3>
+        <div class="meta">ECE 211 · 24 Dec 2026 · 52 min</div>
+        <div class="srcs"><span class="chip">RECORDING 52 MIN</span><span class="chip">PDF p. 4</span><span class="chip">SLIDES 12</span></div>
+        <div class="go"><span>Open</span><span>Ask this notebook</span></div>
+      </div>
+      <div class="nb">
+        <h3>Thermodynamics · lecture 7</h3>
+        <div class="meta">ME 220 · 21 Dec 2026 · 44 min</div>
+        <div class="srcs"><span class="chip">RECORDING 44 MIN</span><span class="chip">NOTES 40 LINES</span></div>
+        <div class="go"><span>Open</span><span>Ask this notebook</span></div>
+      </div>
+      <div class="recent">
+        <div class="rh">Recent answers in this notebook</div>
+        <div class="rq"><span>What cutoff did he set before sampling?</span><span class="c">REC 00:37</span></div>
+        <div class="rq"><span>How thick is the bracket plate?</span><span class="c">PDF p. 4</span></div>
+        <div class="rq"><span>Why 6800 Hz and not 4000?</span><span class="c">SLIDES 12</span></div>
+      </div>
+      <div class="ask"><input placeholder="Ask this notebook — answers come only from its sources"><button>Ask</button></div>
+    </div>
+    <div class="zone r">
+      <div class="zh"><span class="l">Drawings · artefacts you build</span><span class="r">2 sheets</span></div>
+      <div class="dz">
+        <div class="th"><svg viewBox="0 0 120 76" fill="none" stroke="#23272B" stroke-width="1.3"><rect x="14" y="18" width="66" height="34"/><circle cx="26" cy="35" r="5"/><circle cx="68" cy="35" r="5"/><line x1="26" y1="35" x2="68" y2="35" stroke-dasharray="4 3" stroke-width=".9"/><line x1="94" y1="18" x2="94" y2="52"/><line x1="90" y1="18" x2="98" y2="18"/><line x1="90" y1="52" x2="98" y2="52"/><line x1="14" y1="62" x2="80" y2="62"/><line x1="14" y1="58" x2="14" y2="66"/><line x1="80" y1="58" x2="80" y2="66"/></svg></div>
+        <div class="txt">
+          <h4>Bracket 100 × 36</h4>
+          <div class="dim">100 × 36 × 24 mm · 2 × Ø12 · 1 part</div>
+          <div class="acts"><span class="a1">Open</span><span class="a2">Export STL</span></div>
+        </div>
+      </div>
+      <div class="dz">
+        <div class="th"><svg viewBox="0 0 120 76" fill="none" stroke="#23272B" stroke-width="1.3"><rect x="26" y="24" width="62" height="26"/><line x1="94" y1="24" x2="94" y2="50"/><line x1="90" y1="24" x2="98" y2="24"/><line x1="90" y1="50" x2="98" y2="50"/><line x1="26" y1="60" x2="88" y2="60"/><line x1="26" y1="56" x2="26" y2="64"/><line x1="88" y1="56" x2="88" y2="64"/></svg></div>
+        <div class="txt">
+          <h4>Spacer plate</h4>
+          <div class="dim">80 × 50 × 6 mm · no part yet</div>
+          <div class="acts"><span class="a1">Open</span><span class="a2">Trace a drawing</span></div>
+        </div>
+      </div>
+      <div class="trace"><span>+</span><span>Trace a drawing</span></div>
+      <div class="exp">Last exported · bracket.stl · 24 Dec</div>
+      <div class="units">
+        <div class="uh">Units &amp; export</div>
+        <div class="ur"><span>Units</span><span>mm · typed</span></div>
+        <div class="ur"><span>Tolerance</span><span>± 0.1</span></div>
+        <div class="ur"><span>Export</span><span>STL · DXF</span></div>
+      </div>
+    </div>
+  </div>
+  <div class="foot"><span><b>Lectures</b> hold sources you ask · <b>Drawings</b> hold parts you build</span><span>⌘1 lectures · ⌘2 drawings</span></div>
+</div></section>
+
+<!-- ================= 2 ================= -->
+<section class="s" id="s2"><div class="sheet"><div class="frame"></div>
+  <div class="band">
+    <div class="bh"><span class="l"><b>01</b>Lectures · what you ask</span>
+      <span class="r">2 notebooks · 5 sources<button class="sw">Go to drawings →</button></span></div>
+    <div class="nbs">
+      <div class="nbc">
+        <h3>Signals and sampling</h3><div class="m">ECE 211 · 52 min · 24 Dec</div>
+        <div class="rl"><span>RECORDING</span><span>52 min</span></div>
+        <div class="rl"><span>HANDOUT</span><span>p. 4</span></div>
+        <div class="rl"><span>DECK</span><span>slide 12</span></div>
+        <div class="f"><span class="q">Ask this notebook →</span><span class="m">OPEN</span></div>
+      </div>
+      <div class="nbc">
+        <h3>Thermodynamics · 7</h3><div class="m">ME 220 · 44 min · 21 Dec</div>
+        <div class="rl"><span>RECORDING</span><span>44 min</span></div>
+        <div class="rl"><span>NOTES</span><span>40 lines</span></div>
+        <div class="f"><span class="q">Ask this notebook →</span><span class="m">OPEN</span></div>
+      </div>
+      <div class="nbc add"><span class="big">+</span><span class="t">Record a lecture</span><span class="t" style="color:#B0B5BA">or add a file</span></div>
+    </div>
+  </div>
+  <div class="divider"><span class="line"></span><span class="mid">two areas · one app · no mixing</span><span class="line"></span></div>
+  <div class="band" style="display:flex;flex-direction:column;flex:1">
+    <div class="bh"><span class="l"><b>02</b>Drawings · what you build</span>
+      <span class="r">2 sheets<button class="sw">Trace a drawing +</button></span></div>
+    <div class="dbody">
+    <div>
+    <table class="reg">
+      <tr><th style="width:30%">Sheet</th><th style="width:22%">Size</th><th style="width:11%">Parts</th><th style="width:9%">Units</th><th style="width:28%"></th></tr>
+      <tr><td class="n">Bracket 100 × 36</td><td>100 × 36 × 24 mm</td><td>1 part</td><td>mm</td><td class="a"><button class="op">Open</button><button class="op p">STL</button></td></tr>
+      <tr><td class="n">Spacer plate</td><td>80 × 50 × 6 mm</td><td>—</td><td>mm</td><td class="a"><button class="op">Open</button><button class="op">STL</button></td></tr>
+    </table>
+    <div style="font-family:'IBM Plex Mono',monospace;font-size:8.5px;letter-spacing:.1em;color:#8A9095;margin-top:12px">A notebook is a body of sources you ask questions of. A sheet is an artefact you open, edit and export.</div>
+    <div style="font-family:'IBM Plex Mono',monospace;font-size:8.5px;letter-spacing:.1em;color:#8A9095;margin-top:10px;padding-top:10px;border-top:1px dotted rgba(20,23,26,.3)">Last build · bracket.stl · checker passed · units mm</div>
+    </div>
+    <div class="pv">
+      <div class="ph">Selected sheet</div>
+      <svg viewBox="0 0 260 150" fill="none" stroke="#14171A" stroke-width="1.3">
+        <rect x="34" y="38" width="150" height="62"/>
+        <circle cx="62" cy="69" r="9"/><circle cx="156" cy="69" r="9"/>
+        <line x1="62" y1="69" x2="156" y2="69" stroke-dasharray="5 4" stroke-width=".9"/>
+        <line x1="205" y1="38" x2="205" y2="100"/><line x1="199" y1="38" x2="211" y2="38"/><line x1="199" y1="100" x2="211" y2="100"/>
+        <line x1="34" y1="122" x2="184" y2="122"/><line x1="34" y1="116" x2="34" y2="128"/><line x1="184" y1="116" x2="184" y2="128"/>
+        <text x="109" y="138" font-family="IBM Plex Mono, monospace" font-size="9" fill="#14171A" stroke="none" text-anchor="middle">100</text>
+        <text x="220" y="72" font-family="IBM Plex Mono, monospace" font-size="9" fill="#14171A" stroke="none">24</text>
+        <text x="109" y="28" font-family="IBM Plex Mono, monospace" font-size="8" fill="#14171A" stroke="none" text-anchor="middle">2 × Ø12</text>
+      </svg>
+      <div class="row"><span>Sheet</span><span>Bracket 100 × 36</span></div>
+      <div class="row"><span>Size</span><span>100 × 36 × 24 mm</span></div>
+      <div class="row"><span>Parts</span><span>1 · checked</span></div>
+      <div class="ops"><button class="op">Open</button><button class="op p">Export STL</button></div>
+    </div>
+    </div>
+  </div>
+  <div class="tb">
+    <div><b>APP</b>Datum</div><div><b>SECTION</b>01 / 02</div><div><b>DATE</b>26 DEC 2026</div>
+    <div><b>NOTEBOOKS</b>2</div><div><b>SHEETS</b>2</div><div><b>UNITS</b>mm</div>
+  </div>
+</div></section>
+
+<!-- ================= 3 ================= -->
+<section class="s" id="s3">
+  <div class="rail">
+    <div class="brand"><div class="w">Datum</div><div class="t">Notebooks &amp; sheets</div></div>
+    <div class="grp">
+      <div class="gh"><span>Lectures</span><span class="plus">+</span></div>
+      <div class="it on"><div class="t">Signals and sampling</div><div class="m">ECE 211 · 3 sources</div></div>
+      <div class="it"><div class="t">Thermodynamics · 7</div><div class="m">ME 220 · 2 sources</div></div>
+    </div>
+    <div class="grp">
+      <div class="gh"><span>Drawings</span><span class="plus">+</span></div>
+      <div class="it sheet"><div class="t">Bracket 100 × 36</div><div class="m">100 × 36 × 24 mm</div></div>
+      <div class="it sheet"><div class="t">Spacer plate</div><div class="m">80 × 50 × 6 mm</div></div>
+    </div>
+  </div>
+  <div class="main">
+    <div class="top">
+      <div><h1>Signals and sampling</h1><div class="m">ECE 211 · 52 min · 3 sources · asked 12 times</div></div>
+      <div class="sw"><span class="on">Lectures</span><span>Drawings</span></div>
+    </div>
+    <div class="q">
+      <div class="field"><div class="ph">Ask this notebook — answers come only from its sources</div><button>Ask</button></div>
+      <div class="srcs"><span class="c">RECORDING 52 MIN</span><span class="c">HANDOUT PDF · 4 PP</span><span class="c">DECK · 12 SLIDES</span><span class="c">+ ADD SOURCE</span></div>
+      <div class="hint">The anti-aliasing filter was set to <b>3400 Hz</b> before the sampler, so the rate stayed above <b>6800 Hz</b>. The bracket plate is <b>24 mm</b> thick, two <b>Ø12</b> holes at <b>120 mm</b> centres.</div>
+    </div>
+    <div class="rl2">
+      <div class="h">Sources in this notebook</div>
+      <div class="srcrow"><span class="k">REC</span><span class="t">Lecture recording</span><span class="m">52 MIN</span></div>
+      <div class="srcrow"><span class="k">PDF</span><span class="t">Lecture 4 handout</span><span class="m">4 PP</span></div>
+      <div class="srcrow"><span class="k">SLD</span><span class="t">Sampling deck</span><span class="m">12 SLIDES</span></div>
+      <div class="h">Recent answers in this notebook</div>
+      <div class="rq"><span>What cutoff did he set before sampling?</span><span class="c">REC 00:37</span></div>
+      <div class="rq"><span>How thick is the bracket plate?</span><span class="c">PDF p. 4</span></div>
+      <div class="rq"><span>Why 6800 Hz and not 4000?</span><span class="c">SLIDES 12</span></div>
+      <div class="h" style="margin-top:22px">Try asking</div>
+      <div class="rq"><span>What did he say about aliasing just before the break?</span><span class="c">→</span></div>
+      <div class="rq"><span>Which slide shows the 120 mm centre line?</span><span class="c">→</span></div>
+      <div class="rq"><span>Give me the plate dimensions in one line.</span><span class="c">→</span></div>
+    </div>
+    <div class="sheets">
+      <div class="sh"><span class="l">Drawings · artefacts you build</span><span class="r">2 sheets · open in one step</span></div>
+      <div class="srow">
+        <div class="sc"><div class="th"><svg viewBox="0 0 120 76" fill="none" stroke-width="1.3"><rect x="14" y="18" width="66" height="34"/><circle cx="26" cy="35" r="5"/><circle cx="68" cy="35" r="5"/><line x1="94" y1="18" x2="94" y2="52"/><line x1="90" y1="18" x2="98" y2="18"/><line x1="90" y1="52" x2="98" y2="52"/></svg></div>
+          <div style="flex:1"><div class="t">Bracket 100 × 36</div><div class="d">100 × 36 × 24 MM · 1 PART</div></div><button class="op p">STL</button></div>
+        <div class="sc"><div class="th"><svg viewBox="0 0 120 76" fill="none" stroke-width="1.3"><rect x="26" y="24" width="62" height="26"/><line x1="94" y1="24" x2="94" y2="50"/><line x1="90" y1="24" x2="98" y2="24"/><line x1="90" y1="50" x2="98" y2="50"/></svg></div>
+          <div style="flex:1"><div class="t">Spacer plate</div><div class="d">80 × 50 × 6 MM · NO PART</div></div><button class="op">OPEN</button></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<script>
+const i = parseInt(new URLSearchParams(location.search).get('s') || '1', 10);
+document.getElementById('s' + i).classList.add('on');
+</script>
+</body></html>

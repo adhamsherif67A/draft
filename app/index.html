@@ -54,17 +54,24 @@
       </div>
     </header>
     <div class="hrule"></div>
-    <div class="home">
+    <div class="tabs-row">
+      <div class="swtabs" id="swtabs">
+        <button class="swtab on" data-area="lec">Lectures <span class="n" id="n-lec">0</span></button>
+        <button class="swtab" data-area="dwg">Drawings <span class="n" id="n-dwg">0</span></button>
+      </div>
+      <span class="label" id="area-note">Every lecture keeps its own sources</span>
+    </div>
+
+    <div class="home legacy" aria-hidden="true">
       <div class="home-grid">
-        <article class="sheet" id="obj-draw" tabindex="0" role="link" aria-label="Drawings: a photo, then a part">
+        <article class="sheet" id="obj-draw" tabindex="-1" aria-label="Drawings: a photo, then a part">
           <h2>Drawings</h2>
           <div class="art"><img src="assets/drawing-example.svg" alt="" style="width:100%;height:auto"></div>
           <div class="foot">
             <span id="sheet-parts">No parts yet</span><span id="sheet-range">—</span>
           </div>
         </article>
-
-        <article class="bookobj" id="obj-lec" tabindex="0" role="link" aria-label="Lectures: every lecture, kept as a book">
+        <article class="bookobj" id="obj-lec" tabindex="-1" aria-label="Lectures: every lecture, kept as a book">
           <div class="cover">
             <div class="tab"></div>
             <div class="frame">
@@ -85,24 +92,28 @@
         </article>
       </div>
     </div>
-    <section class="shelf-wrap" id="shelf-wrap">
-      <div class="shelf-head">
-        <span class="label" id="shelf-title">Your shelf</span>
-        <button class="shelf-new" id="shelf-new">Record a lecture</button>
-        <button class="shelf-new" id="shelf-import">Add a lecture from a file</button>
-        <input id="import-file" type="file" accept=".txt,.md,.pdf,.docx,.pptx,.mp3,.wav,.m4a,.mp4,.webm,.ogg" style="display:none">
-        <div class="read-note" id="import-note" style="margin:6px 0 0"></div>
-      </div>
-      <div class="shelf" id="shelf"></div>
-    </section>
-    <section class="shelf-wrap" id="draws-wrap">
-      <div class="shelf-head">
-        <span class="label" id="draws-title">Your drawings</span>
-        <button class="shelf-new" id="draws-new">Trace a drawing</button>
-      </div>
-      <div class="parts" id="parts"></div>
-    </section>
 
+    <div class="areas" id="areas">
+      <section class="area lec" id="area-lec">
+        <div class="zone-h"><span class="zl">Lectures · notebooks you ask</span><span class="zr" id="lec-count">no lectures yet</span></div>
+        <div id="shelf"></div>
+        <div class="area-foot">
+          <button class="shelf-new" id="shelf-new">Record a lecture</button>
+          <button class="shelf-new" id="shelf-import">Add a lecture from a file</button>
+          <input id="import-file" type="file" accept=".txt,.md,.pdf,.docx,.pptx,.mp3,.wav,.m4a,.mp4,.webm,.ogg" style="display:none">
+        </div>
+        <div class="read-note" id="import-note" style="margin:6px 0 0"></div>
+      </section>
+      <section class="area dwg" id="area-dwg">
+        <div class="zone-h"><span class="zl">Drawings · artefacts you build</span><span class="zr" id="dwg-count">no sheets yet</span></div>
+        <div class="parts" id="parts"></div>
+        <div class="area-foot"><button class="shelf-new" id="draws-new">Trace a drawing</button></div>
+      </section>
+    </div>
+    <div class="home-base">
+      <span>Lectures hold the sources you ask · Drawings hold the parts you build</span>
+      <span id="base-note">Two areas · one app</span>
+    </div>
   </section>
 
   <!-- ============ SETUP ============ -->
@@ -362,6 +373,6 @@
 </div>
 <div class="toast" id="toast"></div>
 
-<script type="module" src="js/app.js?v=15"></script>
+<script type="module" src="js/app.js?v=16"></script>
 </body>
 </html>
