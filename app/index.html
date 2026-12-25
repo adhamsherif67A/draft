@@ -103,6 +103,10 @@
           <input id="import-file" type="file" accept=".txt,.md,.pdf,.docx,.pptx,.mp3,.wav,.m4a,.mp4,.webm,.ogg" style="display:none">
         </div>
         <div class="read-note" id="import-note" style="margin:6px 0 0"></div>
+        <form class="lec-ask" id="lec-ask-form" autocomplete="off">
+          <input id="lec-ask-input" placeholder="Ask this lecture — answers come only from its sources">
+          <button type="submit">Ask</button>
+        </form>
       </section>
       <section class="area dwg" id="area-dwg">
         <div class="zone-h"><span class="zl">Drawings · artefacts you build</span><span class="zr" id="dwg-count">no sheets yet</span></div>
@@ -373,6 +377,6 @@
 </div>
 <div class="toast" id="toast"></div>
 
-<script type="module" src="js/app.js?v=16"></script>
+<script type="module" src="js/app.js?v=17"></script>
 </body>
 </html>

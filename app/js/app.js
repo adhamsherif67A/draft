@@ -149,16 +149,23 @@ function paintShelf(all) {
     const mins = Number.isFinite(secs) && secs > 0 ? Math.max(1, Math.round(secs / 60)) : null;
     const lines = Array.isArray(l.segments) ? l.segments.length : 0;
     const srcs = [];
-    if (mins) srcs.push('Recording · ' + mins + ' min');
-    if (l.source) srcs.push(shortName(l.source));
-    if (lines) srcs.push('Transcript · ' + lines + ' lines');
-    if (!srcs.length) srcs.push('No sources yet');
+    if (mins) srcs.push(['REC', 'Lecture recording', mins + ' min']);
+    if (l.source) {
+      const ext = (String(l.source).split('.').pop() || '').toLowerCase();
+      const kind = ext === 'pdf' ? 'PDF' : (ext === 'pptx' ? 'DECK' : (ext === 'docx' ? 'DOC' : (ext === 'md' || ext === 'txt' ? 'NOTE' : 'FILE')));
+      srcs.push([kind, shortName(l.source), lines ? lines + ' lines read' : 'imported']);
+    }
+    if (lines) srcs.push(['TXT', 'Transcript', lines + ' lines']);
+    if (!srcs.length) srcs.push(['—', 'No sources yet', '']);
+    const asked = (l.askLog || []).slice(0, 3);
     const meta = [l.code || l.course || 'Lecture', fmtBookDate(l.date), mins ? mins + ' min' : null].filter(Boolean).join(' · ');
     return `<article class="lec-card" data-id="${l.id}">
       <h3>${escapeHtml(l.title || 'Lecture')}</h3>
       <div class="lm">${escapeHtml(meta)}</div>
-      <div class="srcs">${srcs.map(x => `<span>${escapeHtml(x)}</span>`).join('')}</div>
-      <div class="acts"><button data-open="${l.id}">Open</button><button class="ghost" data-ask="${l.id}">Ask this notebook</button></div>
+      <div class="srcs">${srcs.map(([k, t, m]) => `<div class="srow"><span class="k">${escapeHtml(k)}</span><span class="t">${escapeHtml(t)}</span><span class="m">${escapeHtml(m)}</span></div>`).join('')}</div>
+      ${asked.length ? `<div class="asked-h">Recent answers</div>` + asked.map(a =>
+        `<div class="srow"><span class="k">Q</span><span class="t">${escapeHtml(a.q)}</span><span class="m">${escapeHtml(a.cite || '')}</span></div>`).join('') : ''}
+      <div class="acts"><button data-open="${l.id}">Open</button><button class="ghost" data-ask="${l.id}">Ask this lecture</button></div>
     </article>`;
   }).join('');
   host.querySelectorAll('.lec-card').forEach(el => {
@@ -170,6 +177,23 @@ function paintShelf(all) {
   });
 }
 
+function logAsk(q, entry) {
+  const lec = window.__curLec;
+  if (!lec || !q || !entry || entry.failed) return;
+  let cite = '';
+  try {
+    const raw = JSON.stringify(entry);
+    const m = raw.match(/(RECORDING|PDF|SLIDES|NOTES|DRAWING)\\s*·\\s*[^"<\\\\]{1,16}/);
+    if (m) cite = m[0].replace(/\\s+/g, ' ').trim();
+  } catch (e) {}
+  const all = lectures();
+  const hit = all.find(x => x.id === lec.id);
+  if (!hit) return;
+  hit.askLog = [{ q, cite, at: new Date().toISOString() }].concat(hit.askLog || []).slice(0, 3);
+  try { localStorage.setItem(KEY, JSON.stringify(all.slice(0, 40))); } catch (e) {}
+  paintShelf(all);
+}
+
 function askFromCard(l) {
   openBook(l);
   const c = $('#book-closed'), o = $('#book-open');
@@ -177,6 +201,23 @@ function askFromCard(l) {
   if (o) o.style.display = 'flex';
   switchTab('ask');
 }
+
+const lecAskForm = $('#lec-ask-form');
+if (lecAskForm) lecAskForm.addEventListener('submit', (e) => {
+  e.preventDefault();
+  const box = $('#lec-ask-input');
+  const q = box.value.trim();
+  const l = lectures()[0];
+  if (!q || !l) return;
+  box.value = '';
+  askFromCard(l);
+  const ai = $('#ask-input');
+  const f = $('#ask-form');
+  if (ai && f) {
+    ai.value = q;
+    if (f.requestSubmit) f.requestSubmit(); else f.dispatchEvent(new Event('submit', { cancelable: true }));
+  }
+});
 
 /* the two areas: counted tabs, one obvious step between them */
 (function areaTabs() {
@@ -258,12 +299,19 @@ function paintParts() {
     const svg = partSVG({ L: p.L, H: p.H, T: p.T, profile: p.profile, shape: 'profile' }, 120, 100) || '';
     const d = p.date ? new Date(p.date + 'T00:00:00') : null;
     const when = d && !isNaN(d) ? d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : '';
+    const chk = p.check ? (p.check.ok ? 'passed' : 'refused') : 'not checked';
+    const exp = p.exported ? new Date(p.exported).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : 'never';
     return `<div class="part" data-id="${p.id}">
       <div class="thumb">${svg}</div>
       <div class="meta">
         <div class="nm">${escapeHtml(p.name || 'Part')}</div>
-        <div class="dt">${escapeHtml(when)}</div>
-        <div class="dm">${Math.round(p.L)} × ${Math.round(p.H)} × ${Math.round(p.T)} mm</div>
+        <div class="dt">${escapeHtml(when)} · Open</div>
+        <div class="rows">
+          <div class="pr"><span class="k">Size</span><span class="t">${Math.round(p.L)} × ${Math.round(p.H)} × ${Math.round(p.T)} mm</span></div>
+          <div class="pr"><span class="k">Parts</span><span class="t">1</span></div>
+          <div class="pr"><span class="k">Checker</span><span class="t">${chk}</span></div>
+          <div class="pr"><span class="k">Export</span><span class="t">${exp}</span></div>
+        </div>
       </div>
       <button class="ren" title="Rename" data-ren="${p.id}">✎</button>
     </div>`;
@@ -627,6 +675,7 @@ async function finishRecording() {
 
 /* ---------- book ---------- */
 function openBook(lec) {
+  window.__curLec = lec;
   mountBook(lec);
   renderSources(lec);
   $('#book-closed').style.display = 'flex';
@@ -693,6 +742,7 @@ async function runAsk(q) {
   }
   if (pending) pending.remove();
   window.__lastEntry = entry;
+  logAsk(q, entry);
   if (btn) btn.disabled = false;
   try {
     const { llmStatus } = await import('./llm.js');

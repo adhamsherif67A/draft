@@ -40,6 +40,8 @@ export function savePart(spec) {
     existing.at = iso;
     existing.L = spec.L; existing.H = spec.H; existing.T = spec.T;
     existing.profile = spec.profile;
+    if (spec.check) existing.check = spec.check;
+    if (spec.exported) existing.exported = spec.exported;
     write(all);
     return existing;
   }
@@ -51,7 +53,9 @@ export function savePart(spec) {
     L: spec.L, H: spec.H, T: spec.T,
     unit: spec.unit || 'mm',
     shape: 'profile',
-    profile: spec.profile
+    profile: spec.profile,
+    check: spec.check || null,
+    exported: spec.exported || null
   };
   all.unshift(rec);
   write(all);

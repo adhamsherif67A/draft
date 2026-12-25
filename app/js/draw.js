@@ -260,6 +260,8 @@ async function runDescribe() {
   }
 }
 
+let lastCheck = null;
+
 function build() {
   if (mesh) {
     group.remove(mesh); mesh.geometry.dispose();
@@ -271,6 +273,7 @@ function build() {
   // Nothing is shown until the part proves itself: closed, manifold, and the
   // size it measures is the size that was asked for.
   const check = verifyPart(geo, spec, 1);
+  lastCheck = check.ok ? { ok: true, at: new Date().toISOString() } : { ok: false, why: check.problems[0] };
   if (!check.ok) {
     clearModel();
     refused = 'The part did not come out right: ' + check.problems[0] + '.';
@@ -505,7 +508,7 @@ async function runOCR() {
 
 function download() {
   if (spec && spec.profile && spec.profile.length > 2) {
-    try { savePart({ ...spec, unit }); } catch (e) { console.warn('save part', e); }
+    try { savePart({ ...spec, unit, check: lastCheck, exported: new Date().toISOString() }); } catch (e) { console.warn('save part', e); }
   }
   try {
     const geo = mesh.geometry.clone();

@@ -477,7 +477,11 @@ html[data-theme="dark"] .theme-tgl .dot::after{opacity:0}
 .lec-card:last-child{border-bottom:0}
 .lec-card h3{font-family:"Playfair Display",Georgia,serif;font-weight:500;font-size:clamp(19px,1.9vw,23px);margin:0 0 6px;letter-spacing:-.01em;color:var(--ink);cursor:pointer}
 .lec-card .lm{font-size:9px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
-.lec-card .srcs{display:flex;gap:6px;flex-wrap:wrap;margin:12px 0 13px}
+.lec-card .srcs{margin:12px 0 13px}
+.lec-card .srow{display:flex;gap:12px;align-items:baseline;padding:8px 0;border-bottom:1px dotted var(--rule)}
+.lec-card .srow .k{font-size:8px;letter-spacing:.14em;text-transform:uppercase;color:var(--accent);width:38px;flex:0 0 38px;border:0;background:transparent}
+.lec-card .srow .t{font-size:12.5px;color:var(--ink);flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border:0;background:transparent;padding:0;font-family:inherit}
+.lec-card .srow .m{font-size:8.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);white-space:nowrap}
 .lec-card .srcs span{font-size:8px;letter-spacing:.1em;text-transform:uppercase;padding:4px 7px;border:1px solid var(--rule);color:var(--muted);white-space:nowrap}
 .lec-card .acts{display:flex;gap:18px;align-items:center}
 .lec-card .acts button{background:none;border:0;padding:0 0 2px;cursor:pointer;font-family:inherit;font-size:9px;letter-spacing:.16em;text-transform:uppercase;color:var(--accent);border-bottom:1px solid var(--accent)}
@@ -502,3 +506,14 @@ html[data-theme="dark"] .theme-tgl .dot::after{opacity:0}
   padding:13px clamp(18px,4vw,56px) 14px;border-top:1px solid var(--rule);background:var(--bg);
   font-size:8.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--faint)}
 @media (max-width:880px){.home-base{position:static;margin-top:10px}}
+
+.lec-card .asked-h{font-size:8.5px;letter-spacing:.18em;text-transform:uppercase;color:var(--muted);margin:14px 0 0}
+.lec-ask{display:flex;margin-top:22px;border:1px solid var(--ink)}
+.lec-ask input{flex:1;border:0;background:transparent;padding:13px 14px;font-family:inherit;font-size:13px;color:var(--ink);outline:0}
+.lec-ask input::placeholder{color:var(--muted)}
+.lec-ask button{background:var(--ink);color:var(--paper);border:0;padding:0 20px;font-family:inherit;font-size:9px;letter-spacing:.16em;text-transform:uppercase;cursor:pointer}
+.area.dwg .part .rows{margin-top:8px}
+.area.dwg .part .pr{display:flex;gap:10px;align-items:baseline;padding:4px 0;border-bottom:1px dotted var(--rule)}
+.area.dwg .part .pr:last-child{border-bottom:0}
+.area.dwg .part .pr .k{font-size:7.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);width:46px;flex:0 0 46px}
+.area.dwg .part .pr .t{font-size:10px;letter-spacing:.04em;color:var(--ink)}
