@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { OrbitControls } from '../vendor/OrbitControls.js';
 import { parseDims, mergeSpecs, describe, toSTL, EXAMPLE } from './geometry.js';
 import { traceProfile, selfIntersects } from './outline.js';
+import { savePart } from './parts.js';
 
 let renderer, scene, camera, controls, group, ground, mesh, edges;
 let typedSpec = null, readSpec = null, shapeOverride = null, unit = 'mm';
@@ -405,6 +406,9 @@ async function runOCR() {
 }
 
 function download() {
+  if (spec && spec.profile && spec.profile.length > 2) {
+    try { savePart({ ...spec, unit }); } catch (e) { console.warn('save part', e); }
+  }
   try {
     const geo = mesh.geometry.clone();
     geo.rotateX(-Math.PI / 2);
