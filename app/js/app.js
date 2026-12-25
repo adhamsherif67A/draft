@@ -1,0 +1,425 @@
+import { createEngine, hasGoogle } from './stt.js';
+import { mountBook, ask, renderAsk } from './book.js';
+import { mmss } from './text.js';
+
+const $ = (s) => document.querySelector(s);
+const $$ = (s) => [...document.querySelectorAll(s)];
+
+/* ---------- logo mark ---------- */
+const MARK = `<svg viewBox="0 0 100 100" width="100%" height="100%" aria-hidden="true">
+  <path d="M16 34 H58 M16 34 V84 H84 V46" fill="none" stroke="currentColor" stroke-width="6.5" stroke-linecap="square"/>
+  <path d="M72 14 L90 23 L72 32 L54 23 Z" fill="currentColor" opacity=".92"/>
+  <path d="M54 23 L72 32 L72 47 L54 38 Z" fill="currentColor" opacity=".62"/>
+  <path d="M90 23 L72 32 L72 47 L90 38 Z" fill="currentColor" opacity=".4"/>
+  <path d="M54 23 L72 32" stroke="#C25A3A" stroke-width="2.4" fill="none"/>
+</svg>`;
+$$('.mark').forEach(el => { el.innerHTML = MARK; });
+
+/* ---------- theme ---------- */
+function applyTheme(t) {
+  document.documentElement.setAttribute('data-theme', t);
+  localStorage.setItem('draft.theme', t);
+  $('#theme-name') && ($('#theme-name').textContent = t === 'dark' ? 'Dark' : 'Light');
+  document.querySelector('meta[name=theme-color]').setAttribute('content', t === 'dark' ? '#0B0B0C' : '#FBF6EE');
+  $$('[data-theme-btn] span:last-child').forEach(s => s.textContent = t === 'dark' ? 'Dark' : 'Light');
+  if (window.__drawTheme) window.__drawTheme(t === 'dark');
+}
+applyTheme(localStorage.getItem('draft.theme') || 'light');
+$$('#theme-tgl, [data-theme-btn]').forEach(b => b.addEventListener('click', () => {
+  applyTheme(document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark');
+}));
+
+/* ---------- routing ---------- */
+let drawReady = false;
+function show(id) {
+  $$('.screen').forEach(s => s.classList.toggle('on', s.id === 'screen-' + id));
+  window.scrollTo(0, 0);
+  if (id === 'draw' && !drawReady) {
+    drawReady = true;
+    import('./draw.js').then(m => {
+      m.initDraw();
+      window.__drawTheme = m.setDrawTheme;
+      window.__drawTheme(document.documentElement.getAttribute('data-theme') === 'dark');
+      const loop = () => { if ($('#screen-draw').classList.contains('on')) m.tick(); requestAnimationFrame(loop); };
+      requestAnimationFrame(loop);
+    });
+  }
+}
+$$('[data-go]').forEach(b => b.addEventListener('click', () => {
+  const to = b.dataset.go;
+  if (to === 'home') show('home');
+}));
+$$('#obj-draw').forEach(el => el.addEventListener('click', () => show('draw')));
+$$('#obj-lec').forEach(el => el.addEventListener('click', () => {
+  const last = lastLecture();
+  if (last) openBook(last); else show('setup');
+}));
+window.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && document.activeElement && document.activeElement.id === 'obj-draw') show('draw');
+});
+
+/* ---------- store ---------- */
+const KEY = 'draft.lectures';
+function lectures() { try { return JSON.parse(localStorage.getItem(KEY) || '[]'); } catch (e) { return []; } }
+function saveLecture(lec) {
+  const all = lectures();
+  all.unshift(lec);
+  localStorage.setItem(KEY, JSON.stringify(all.slice(0, 40)));
+}
+function lastLecture() { return lectures()[0] || null; }
+
+function paintHome() {
+  const all = lectures();
+  const last = all[0];
+  if (last) {
+    $('#cover-course').textContent = `${last.course || 'Lecture'} · Lecture ${String(countIn(last.course)).padStart(2, '0')}`;
+    $('#cover-date').textContent = fmtShort(last.date);
+    $('#cover-spine').textContent = last.course || 'Draft';
+    $('#home-foot-left').textContent = [last.course, last.code].filter(Boolean).join(' · ');
+    $('#shelf-label').textContent = `Your shelf · ${all.length} lecture${all.length > 1 ? 's' : ''}`;
+  } else {
+    $('#cover-course').textContent = 'No lectures yet';
+    $('#cover-date').textContent = 'Record one to begin';
+    $('#home-foot-left').textContent = 'Two tools, one shelf';
+  }
+  $('#home-foot-right').textContent = last ? 'Record another' : '';
+  $('#home-foot-right').style.cursor = 'pointer';
+}
+function countIn(course) { return lectures().filter(l => (l.course || '') === (course || '')).length; }
+function fmtShort(d) {
+  if (!d) return '';
+  const dt = new Date(d + 'T00:00:00');
+  return isNaN(dt) ? d : dt.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+}
+paintHome();
+$('#home-foot-right').addEventListener('click', () => { if (lectures().length) show('setup'); });
+
+/* ---------- setup ---------- */
+const today = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+$('#f-date').value = today();
+const remember = JSON.parse(localStorage.getItem('draft.last') || '{}');
+if (remember.course) $('#f-course').value = remember.course;
+if (remember.code) $('#f-code').value = remember.code;
+if (remember.lang) $('#f-lang').value = remember.lang;
+
+$('#setup-form').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const title = $('#f-title').value.trim() || 'Untitled lecture';
+  const course = $('#f-course').value.trim();
+  const code = $('#f-code').value.trim();
+  const date = $('#f-date').value || today();
+  const lang = $('#f-lang').value;
+  localStorage.setItem('draft.last', JSON.stringify({ course, code, lang }));
+  startRecording({ title, course, code, date, lang });
+});
+
+/* ---------- recording ---------- */
+let rec = null;
+
+function startRecording(meta) {
+  rec = {
+    meta,
+    origin: Date.now(),
+    startedAt: Date.now(),
+    paused: false,
+    pausedTotal: 0,
+    segments: [],
+    interim: '',
+    lang: meta.lang || 'ar',
+    engineName: localStorage.getItem('draft.engine') || 'local',
+    engine: null,
+    lines: [],
+    lastLineAt: 0,
+    pending: 0
+  };
+  $('#transcript').innerHTML = '';
+  $('#rec-meta').innerHTML = [meta.course, meta.code, meta.title].filter(Boolean)
+    .map(t => `<span>${escapeHtml(t)}</span>`).join('<span class="sep"></span>');
+  $('#foot-right').innerHTML = 'Becomes a book — <b>' + escapeHtml([meta.course, meta.title].filter(Boolean).join(', ')) + '</b>';
+  $('#rec-timer').textContent = '00:00:00';
+  $('#rec-state').textContent = 'Recording';
+  $('#rec-dot').style.display = '';
+  $('#btn-pause').textContent = 'Pause';
+  show('record');
+  bootEngine();
+  startClock();
+}
+
+function engineOpts() {
+  return {
+    lang: rec.lang,
+    origin: rec.origin,
+    onLine: onLine,
+    onInterim: (t) => { rec.interim = t; paintTranscript(); },
+    onRms: onRms,
+    onStatus: () => {},
+    onProgress: (p) => {
+      const hint = $('#rec-hint');
+      if (hint && p && p.status === 'progress' && p.file && p.file.includes('decoder') && p.progress >= 99) {
+        hint.textContent = 'Listening. Speak normally; the words appear as you go.';
+      }
+    },
+    onWorking: () => {},
+    onMic: (sr, label) => {
+      $('#mic-label').innerHTML = 'Microphone · <b>' + Math.round((sr || 48000) / 1000) + ' kHz</b>';
+    },
+    onFail: onEngineFail
+  };
+}
+
+async function bootEngine() {
+  const name = rec.engineName;
+  if (name === 'google' && !hasGoogle()) { rec.engineName = 'local'; }
+  setEngineLabel();
+  try {
+    rec.engine = createEngine(rec.engineName, engineOpts());
+    await rec.engine.start();
+    const hint = $('#rec-hint');
+    if (hint && rec && rec.engineName === 'local') {
+      hint.textContent = 'Listening on this laptop. The first line takes a few seconds while the model wakes.';
+    }
+  } catch (e) {
+    if (rec.engineName === 'google') { onEngineFail('google-start'); return; }
+    const h = $('#rec-hint');
+    if (h) h.textContent = 'Microphone not available. Allow it in the browser, then press Stop and start again.';
+    toast('No microphone: ' + (e.message || e.name));
+  }
+}
+
+function onEngineFail(why) {
+  if (!rec) return;
+  if (rec.engineName === 'google') {
+    toast('Google’s recognizer needs the internet — continuing offline.');
+    try { rec.engine && rec.engine.close(); } catch (e) {}
+    rec.engineName = 'local';
+    setEngineLabel();
+    rec.engine = createEngine('local', engineOpts());
+    rec.engine.start().catch(() => toast('Microphone not available.'));
+  } else {
+    toast('The local recognizer stopped: ' + why);
+  }
+}
+
+function setEngineLabel() {
+  const b = $('#btn-engine');
+  b.textContent = rec.engineName === 'google' ? 'Google' : 'Local';
+  b.classList.toggle('act', rec.engineName === 'google');
+  $('#btn-lang').textContent = rec.lang === 'ar' ? 'AR' : 'EN';
+}
+
+function onLine(seg) {
+  if (!rec) return;
+  const text = (seg.text || '').trim();
+  rec.interim = '';
+  if (!text) { paintTranscript(); return; }
+  // whisper sometimes repeats the tail of the previous line; drop pure repeats
+  const prev = rec.segments[rec.segments.length - 1];
+  if (prev && prev.text.trim() === text) { paintTranscript(); return; }
+  rec.segments.push({ text, t0: seg.t0 != null ? seg.t0 : (Date.now() - rec.origin) / 1000, t1: (Date.now() - rec.origin) / 1000 });
+  paintTranscript();
+}
+
+function paintTranscript() {
+  const host = $('#transcript');
+  const hint = $('#rec-hint');
+  if (rec.segments.length) { if (hint) hint.remove(); }
+  const items = rec.segments.slice(-7).map(s => s.text);
+  const kids = [...host.children].filter(c => c.classList.contains('tline'));
+  while (kids.length > items.length) { kids.shift().remove(); }
+  items.forEach((t, i) => {
+    let el = kids[i];
+    if (!el) { el = document.createElement('p'); el.className = 'tline'; host.appendChild(el); kids.push(el); }
+    if (el.dataset.t !== t) { el.dataset.t = t; el.textContent = t; }
+    el.classList.remove('last', 'pending');
+    if (i === items.length - 1 && !rec.interim) {
+      el.classList.add('last');
+      if (!el.querySelector('.caret')) { const c = document.createElement('span'); c.className = 'caret'; el.appendChild(c); }
+    } else {
+      const c = el.querySelector('.caret'); if (c) c.remove();
+    }
+  });
+  if (rec.interim) {
+    let el = host.querySelector('.tline.pending');
+    if (!el) { el = document.createElement('p'); el.className = 'tline last pending'; host.appendChild(el); }
+    el.textContent = rec.interim;
+    el.classList.add('last');
+  } else {
+    const p = host.querySelector('.tline.pending'); if (p) p.remove();
+  }
+}
+
+/* wave */
+const WAVE_N = 96;
+const waveVals = new Array(WAVE_N).fill(0);
+let waveDirty = false;
+function onRms(rms) {
+  waveVals.push(Math.min(1, rms * 9));
+  if (waveVals.length > WAVE_N) waveVals.shift();
+  waveDirty = true;
+}
+function paintWave() {
+  const host = $('#wave');
+  if (!host) return;
+  if (!host.children.length) {
+    for (let i = 0; i < WAVE_N; i++) host.appendChild(document.createElement('i'));
+  }
+  const kids = host.children;
+  for (let i = 0; i < WAVE_N; i++) {
+    const v = waveVals[i];
+    const h = Math.max(2, Math.round(v * 30));
+    kids[i].style.height = h + 'px';
+    kids[i].classList.toggle('hot', i > WAVE_N - 26 && v > 0.02);
+  }
+  waveDirty = false;
+}
+setInterval(() => { if (waveDirty) paintWave(); }, 90);
+
+/* clock */
+let clockT = null;
+function startClock() {
+  clearInterval(clockT);
+  clockT = setInterval(() => {
+    if (!rec || rec.paused) return;
+    const s = Math.floor((Date.now() - rec.startedAt - rec.pausedTotal) / 1000);
+    const h = String(Math.floor(s / 3600)).padStart(2, '0');
+    const m = String(Math.floor((s % 3600) / 60)).padStart(2, '0');
+    const ss = String(s % 60).padStart(2, '0');
+    $('#rec-timer').textContent = `${h}:${m}:${ss}`;
+  }, 500);
+}
+
+$('#btn-lang').addEventListener('click', () => {
+  if (!rec) return;
+  rec.lang = rec.lang === 'ar' ? 'en' : 'ar';
+  $('#btn-lang').textContent = rec.lang === 'ar' ? 'AR' : 'EN';
+  rec.engine && rec.engine.setLang && rec.engine.setLang(rec.lang);
+});
+$('#btn-engine').addEventListener('click', () => {
+  if (!rec) return;
+  const next = rec.engineName === 'local' ? 'google' : 'local';
+  if (next === 'google' && !hasGoogle()) { toast('This browser has no Google recognizer.'); return; }
+  localStorage.setItem('draft.engine', next);
+  toast(next === 'google' ? 'Switching to Google — needs the internet.' : 'Switching to the local model — works offline.');
+  try { rec.engine && rec.engine.close(); } catch (e) {}
+  rec.engineName = next;
+  setEngineLabel();
+  bootEngine();
+});
+$('#btn-pause').addEventListener('click', () => {
+  if (!rec) return;
+  rec.paused = !rec.paused;
+  $('#btn-pause').textContent = rec.paused ? 'Resume' : 'Pause';
+  $('#rec-state').textContent = rec.paused ? 'Paused' : 'Recording';
+  $('#rec-dot').style.display = rec.paused ? 'none' : '';
+  if (rec.paused) {
+    rec.pausedAt = Date.now();
+    rec.engine && rec.engine.pause ? rec.engine.pause() : rec.engine.stop();
+  } else {
+    rec.pausedTotal += Date.now() - rec.pausedAt;
+    if (rec.engine && rec.engine.resume) rec.engine.resume();
+    else bootEngine();
+  }
+});
+
+$('#btn-stop').addEventListener('click', finishRecording);
+
+async function finishRecording() {
+  if (!rec || rec.stopping) return;
+  rec.stopping = true;
+  $('#rec-state').textContent = 'Settling';
+  $('#rec-dot').style.display = 'none';
+  const dur = (Date.now() - rec.startedAt - rec.pausedTotal) / 1000;
+  try { rec.engine && rec.engine.stop(); } catch (e) {}
+  // give the last utterance time to come back
+  const want = rec.segments.length;
+  await new Promise(r => setTimeout(r, 2200));
+  clearInterval(clockT);
+  try { rec.engine && rec.engine.close(); } catch (e) {}
+
+  const segments = rec.segments.slice();
+  const meta = rec.meta;
+  rec = null;
+
+  if (!segments.length) {
+    toast('Nothing was captured — check the microphone and try again.');
+    show('setup');
+    return;
+  }
+  const lec = {
+    id: 'lec-' + Date.now(),
+    title: meta.title,
+    course: meta.course,
+    code: meta.code,
+    date: meta.date,
+    lang: meta.lang,
+    duration: Math.round(dur),
+    segments,
+    createdAt: Date.now()
+  };
+  saveLecture(lec);
+  paintHome();
+  openBook(lec);
+}
+
+/* ---------- book ---------- */
+function openBook(lec) {
+  mountBook(lec);
+  $('#book-closed').style.display = 'flex';
+  $('#book-open').style.display = 'none';
+  $('#book-hdr-label').textContent = [lec.course, lec.code].filter(Boolean).join(' · ');
+  show('book');
+  const open = () => {
+    $('#book-closed').style.display = 'none';
+    $('#book-open').style.display = 'flex';
+    switchTab('expl');
+  };
+  const el = $('#open-book');
+  el.onclick = open;
+  el.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') open(); };
+}
+
+function switchTab(which) {
+  $$('#mtabs button, #rail button').forEach(b => b.classList.toggle('on', b.dataset.tab === which));
+  const isAsk = which === 'ask';
+  const narrow = window.matchMedia('(max-width: 820px)').matches;
+  $('#page-ask').style.display = isAsk ? 'block' : 'none';
+  if (isAsk) {
+    $('#page-expl').classList.add('hide-sm');
+    $('#page-prob').classList.add('hide-sm');
+  } else {
+    $('#page-expl').classList.toggle('hide-sm', narrow && which !== 'expl');
+    $('#page-prob').classList.toggle('hide-sm', narrow && which !== 'prob');
+  }
+  if (isAsk) setTimeout(() => $('#ask-input') && $('#ask-input').focus(), 60);
+}
+$$('#mtabs button, #rail button').forEach(b => b.addEventListener('click', () => switchTab(b.dataset.tab)));
+
+$('#ask-form').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const q = $('#ask-input').value.trim();
+  if (!q) return;
+  $('#ask-input').value = '';
+  const entry = ask(q);
+  if (entry) renderAsk(entry);
+});
+$('#ask-suggest').addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  const entry = ask(b.textContent);
+  if (entry) renderAsk(entry);
+});
+
+/* ---------- toast ---------- */
+function toast(msg) {
+  const t = $('#toast');
+  t.textContent = msg; t.classList.add('on');
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => t.classList.remove('on'), 3000);
+}
+window.addEventListener('toast', (e) => toast(e.detail));
+function escapeHtml(s) { return (s || '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+window.__toast = toast;
+window.__feed = (f32) => rec && rec.engine && rec.engine._feed && rec.engine._feed(f32);
+window.__flush = () => rec && rec.engine && rec.engine._flush && rec.engine._flush();

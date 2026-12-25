@@ -1,0 +1,126 @@
+import { chapterize, index, search, titleFrom, keywords, mmss } from './text.js';
+
+const $ = (s) => document.querySelector(s);
+const esc = (s) => (s || '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+let current = null;
+let idx = null;
+
+export function mountBook(lec) {
+  current = lec;
+  const segs = lec.segments.filter(s => s.text && s.text.trim().length > 1);
+  idx = index(segs);
+
+  const course = lec.course || 'Lecture';
+  const code = lec.code || '';
+  const tag = [course, code].filter(Boolean).join(' · ');
+  const dateStr = fmtDate(lec.date);
+  const mins = Math.max(1, Math.round((lec.duration || 0) / 60));
+
+  $('#bc-title').textContent = lec.title || 'Lecture';
+  $('#bc-sub').textContent = 'Kept as a book.';
+  $('#bc-course').textContent = tag;
+  $('#bc-date').textContent = dateStr;
+  $('#bc-spine').textContent = course;
+  $('#book-hdr-label').textContent = tag;
+
+  const runL = tag || 'Lecture';
+  $('#run-left').textContent = runL;
+  $('#run-left2').textContent = (lec.title || 'Lecture');
+  $('#run-right2').textContent = 'Problems';
+  $('#run-right').textContent = 'Problems · ' + (code || course);
+  $('#run-ask').textContent = 'Ask · ' + (code || course);
+  $('#rail-mark').textContent = 'Fall 2026';
+  $('#rail-meta').innerHTML = `Recorded · ${mins} min<br>${esc(tag)}<br>${esc(dateStr)}`;
+
+  const { explanation, problems, rest } = chapterize(segs);
+
+  const head = segs[0] ? segs[0].text : 'This lecture';
+  const cleanHead = head.length > 64 ? head.slice(0, 61).trim() + '…' : head;
+  $('#expl-title').textContent = cleanHead.replace(/[.:]$/, '');
+  let leftLines = explanation.length ? explanation : rest;
+  let spill = [];
+  if (!problems.length && leftLines.length > 4) {
+    const cut = Math.ceil(leftLines.length * 0.58);
+    spill = leftLines.slice(cut);
+    leftLines = leftLines.slice(0, cut);
+  }
+  $('#expl-body').innerHTML = paragraphs(leftLines)
+    || '<p class="empty">Nothing was captured for this page.</p>';
+
+  $('#prob-title').textContent = problems.length ? 'Problems' : 'Continued';
+  if (problems.length) {
+    $('#prob-body').innerHTML = problems.map((lines, i) => `
+      <div class="problem">
+        <div class="stamp">Problem ${i + 1}</div>
+        <h4>${esc(titleFrom(lines[0]))}</h4>
+        ${paragraphs(lines.slice(1).length ? lines.slice(1) : lines)}
+      </div>`).join('');
+  } else {
+    $('#prob-body').innerHTML = paragraphs(spill) +
+      (spill.length ? '' : '<p class="empty">No problems were called out in this lecture. Say “problem” or “مسألة” while recording and they are set apart here.</p>');
+  }
+
+  $('#pg-left').textContent = '42';
+  $('#pg-right').textContent = '43';
+  $('#page-ask').style.display = 'none';
+  $('#page-prob').classList.remove('hide-sm');
+  $('#page-expl').classList.remove('hide-sm');
+
+  const kw = keywords(segs, 3);
+  $('#ask-suggest').innerHTML = [
+    'What was this lecture about?',
+    ...kw.slice(0, 2).map(k => `What did he say about ${esc(k)}?`)
+  ].map(q => `<button type="button">${q}</button>`).join('');
+  $('#ask-log').innerHTML = '';
+  return { lec, segs };
+}
+
+function paragraphs(lines) {
+  if (!lines || !lines.length) return '';
+  const out = [];
+  for (let i = 0; i < lines.length; i += 3) {
+    const chunk = lines.slice(i, i + 3).map(l => l.text.trim()).join(' ');
+    if (chunk) out.push('<p>' + esc(chunk) + '</p>');
+  }
+  return out.join('');
+}
+
+function fmtDate(d) {
+  if (!d) return '';
+  const dt = new Date(d + 'T00:00:00');
+  if (isNaN(dt)) return d;
+  return dt.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+}
+
+export function ask(q) {
+  if (!idx) return null;
+  const segs = current.segments.filter(s => s.text && s.text.trim().length > 1);
+  const hits = search(idx, q, 3);
+  if (!hits.length || hits[0].s < 1.1) {
+    return { q, none: true, best: hits[0] ? segs[hits[0].i] : null };
+  }
+  const top = hits.filter(h => h.s >= hits[0].s * 0.45).slice(0, 2).map(h => segs[h.i]);
+  return { q, lines: top };
+}
+
+export function renderAsk(entry) {
+  const log = $('#ask-log');
+  if (!log) return;
+  const qEl = document.createElement('div');
+  qEl.className = 'q';
+  qEl.innerHTML = '<b>' + esc(entry.q) + '</b>';
+  log.appendChild(qEl);
+  const aEl = document.createElement('div');
+  aEl.className = 'ask-a';
+  if (entry.none) {
+    aEl.innerHTML = `<div class="t none">This lecture doesn't cover that.${entry.best ? ' The closest thing said was at ' + mmss(entry.best.t0) + '.' : ''}</div>
+      <div class="src">From the lecture only</div>`;
+  } else {
+    const body = entry.lines.map(l => esc(l.text.trim())).join(' ');
+    const at = entry.lines[0] ? mmss(entry.lines[0].t0) : '';
+    aEl.innerHTML = `<div class="t">${body}</div><div class="src">From the lecture · ${at}</div>`;
+  }
+  log.appendChild(aEl);
+  log.scrollTop = log.scrollHeight;
+}

@@ -1,0 +1,322 @@
+import * as THREE from 'three';
+import { OrbitControls } from '../vendor/OrbitControls.js';
+import { parseDims, mergeSpecs, describe, toSTL, EXAMPLE } from './geometry.js';
+
+let renderer, scene, camera, controls, group, ground, mesh, edges;
+let typedSpec = null, readSpec = null, shapeOverride = null, unit = 'mm';
+let spec = { ...EXAMPLE, from: { L: 'example', H: 'example', T: 'example', n: 'example', d: 'example' } };
+let ocrWorker = null, lastImage = null, dark = false;
+
+const $ = (s) => document.querySelector(s);
+
+export function initDraw() {
+  const canvas = $('#gl');
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+  renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+  scene = new THREE.Scene();
+  camera = new THREE.PerspectiveCamera(30, 1.6, 0.1, 8000);
+
+  const hemi = new THREE.HemisphereLight(0xffffff, 0x8a8578, 1.15);
+  scene.add(hemi);
+  const key = new THREE.DirectionalLight(0xffffff, 2.1);
+  key.position.set(0.8, 1.5, 0.9);
+  key.castShadow = true;
+  key.shadow.mapSize.set(1024, 1024);
+  key.shadow.camera.left = -400; key.shadow.camera.right = 400;
+  key.shadow.camera.top = 400; key.shadow.camera.bottom = -400;
+  key.shadow.camera.near = 1; key.shadow.camera.far = 3000; key.shadow.bias = -0.0015;
+  key.shadow.radius = 3;
+  scene.add(key);
+  const fill = new THREE.DirectionalLight(0xffffff, 0.5);
+  fill.position.set(-1, 0.6, -0.8);
+  scene.add(fill);
+
+  ground = new THREE.Mesh(new THREE.PlaneGeometry(4000, 4000), new THREE.ShadowMaterial({ opacity: 0.2 }));
+  ground.rotation.x = -Math.PI / 2;
+  ground.receiveShadow = true;
+  scene.add(ground);
+
+  group = new THREE.Group();
+  scene.add(group);
+
+  controls = new OrbitControls(camera, canvas);
+  controls.enableDamping = true;
+  controls.dampingFactor = 0.08;
+  controls.enablePan = false;
+  controls.enableZoom = false;
+  controls.autoRotate = true;
+  controls.autoRotateSpeed = 0.55;
+  controls.minPolarAngle = 0.35;
+  controls.maxPolarAngle = 1.35;
+  canvas.addEventListener('pointerdown', () => { controls.autoRotate = false; });
+  canvas.addEventListener('wheel', (e) => { if (e.ctrlKey) return; controls.autoRotate = false; }, { passive: true });
+
+  const ro = new ResizeObserver(() => resize());
+  ro.observe($('#model-stage'));
+  resize();
+  build();
+
+  // typed line
+  const input = $('#dims-input');
+  input.addEventListener('input', () => {
+    typedSpec = input.value.trim() ? parseDims(input.value, unit) : null;
+    recompute();
+  });
+  input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); input.blur(); } });
+
+  $('#unit-sel').addEventListener('change', (e) => {
+    unit = e.target.value;
+    if (input.value.trim()) typedSpec = parseDims(input.value, unit);
+    recompute();
+  });
+
+  $('#shape-seg').addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    [...$('#shape-seg').children].forEach(x => x.classList.toggle('on', x === b));
+    shapeOverride = b.dataset.shape;
+    recompute();
+  });
+
+  $('#file-input').addEventListener('change', (e) => {
+    const f = e.target.files && e.target.files[0];
+    if (f) loadImage(f);
+  });
+
+  const stage = $('#draw-stage');
+  ['dragenter', 'dragover'].forEach(ev => stage.addEventListener(ev, (e) => {
+    e.preventDefault(); $('#dropzone').style.display = 'flex'; $('#dropzone').classList.add('over');
+  }));
+  ['dragleave', 'drop'].forEach(ev => stage.addEventListener(ev, (e) => {
+    e.preventDefault(); $('#dropzone').classList.remove('over');
+    if (ev === 'dragleave' && e.relatedTarget && stage.contains(e.relatedTarget)) return;
+    if (!$('#draw-img').src.endsWith('drawing-example.svg')) $('#dropzone').style.display = 'none';
+  }));
+  stage.addEventListener('drop', (e) => {
+    const f = e.dataTransfer.files && e.dataTransfer.files[0];
+    if (f && f.type.startsWith('image/')) loadImage(f);
+  });
+
+  $('#btn-read').addEventListener('click', () => {
+    if (lastImage) runOCR();
+    else toast('Add a photo first, or type the numbers.');
+  });
+
+  $('#btn-stl').addEventListener('click', download);
+
+  $('#draw-img').addEventListener('click', () => $('#file-input').click());
+  updateCaption();
+}
+
+function resize() {
+  const el = $('#model-stage');
+  if (!el) return;
+  const w = el.clientWidth || 400, h = el.clientHeight || 300;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+  frame();
+}
+
+function frame() {
+  if (!mesh) return;
+  const box = new THREE.Box3().setFromObject(mesh);
+  const size = box.getSize(new THREE.Vector3());
+  const r = Math.max(size.x, size.y, size.z) * 0.5 || 50;
+  const dist = r / Math.tan((camera.fov * Math.PI / 180) / 2) * 1.62;
+  const dir = new THREE.Vector3(0.62, 0.72, 0.66).normalize();
+  camera.position.copy(dir.multiplyScalar(dist));
+  camera.lookAt(0, 0, 0);
+  controls.target.set(0, 0, 0);
+  controls.update();
+  const gy = box.min.y;
+  ground.position.y = gy - 1.2;
+}
+
+function makeShape(spec) {
+  const { L, H, T, n, d } = spec;
+  const shape = new THREE.Shape();
+  const hx = L / 2, hy = H / 2;
+  if (spec.shape === 'bracket') {
+    const t = Math.min(T, Math.min(L, H) * 0.6);
+    shape.moveTo(-hx, -hy);
+    shape.lineTo(hx, -hy);
+    shape.lineTo(hx, -hy + t);
+    shape.lineTo(-hx + t, -hy + t);
+    shape.lineTo(-hx + t, hy);
+    shape.lineTo(-hx, hy);
+    shape.closePath();
+  } else {
+    shape.moveTo(-hx, -hy);
+    shape.lineTo(hx, -hy);
+    shape.lineTo(hx, hy);
+    shape.lineTo(-hx, hy);
+    shape.closePath();
+  }
+  if (n > 0 && d > 0) {
+    const rad = Math.min(d / 2, Math.min(L, H) * 0.35);
+    for (let i = 0; i < n; i++) {
+      const path = new THREE.Path();
+      let cx, cy;
+      if (spec.shape === 'bracket') {
+        const t = Math.min(T, Math.min(L, H) * 0.6);
+        cx = -hx + (L * (i + 1)) / (n + 1);
+        cy = -hy + t / 2;
+      } else {
+        cx = -hx + (L * (i + 1)) / (n + 1);
+        cy = 0;
+      }
+      path.absarc(cx, cy, rad, 0, Math.PI * 2, true);
+      shape.holes.push(path);
+    }
+  }
+  return shape;
+}
+
+function build() {
+  if (mesh) {
+    group.remove(mesh); mesh.geometry.dispose();
+    group.remove(edges); edges.geometry.dispose();
+  }
+  const shape = makeShape(spec);
+  const geo = new THREE.ExtrudeGeometry(shape, { depth: spec.T, bevelEnabled: false, curveSegments: 40, steps: 1 });
+  geo.center();
+  geo.computeVertexNormals();
+  const mat = new THREE.MeshStandardMaterial({
+    color: dark ? 0x3a3a3e : 0xe9e5dd, roughness: 0.52, metalness: 0.05,
+    polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1
+  });
+  mesh = new THREE.Mesh(geo, mat);
+  mesh.rotation.x = -Math.PI / 2;
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  group.add(mesh);
+
+  const eg = new THREE.EdgesGeometry(geo, 24);
+  const em = new THREE.LineBasicMaterial({ color: dark ? 0xEDE6DA : 0x1B2A41, transparent: true, opacity: 0.62 });
+  edges = new THREE.LineSegments(eg, em);
+  edges.rotation.x = -Math.PI / 2;
+  group.add(edges);
+  frame();
+}
+
+function recompute() {
+  spec = mergeSpecs({ typed: typedSpec, read: readSpec, shape: shapeOverride });
+  build();
+  updateCaption();
+}
+
+function updateCaption() {
+  const cap = $('#cap-dims');
+  if (cap) cap.textContent = `${fmt(spec.L)} × ${fmt(spec.H)} × ${fmt(spec.T)} mm`;
+  const sheet = $('#sheet-dims');
+  if (sheet) sheet.textContent = `${fmt(spec.L)} × ${fmt(spec.H)} × ${fmt(spec.T)}`;
+  const note = $('#read-note');
+  if (note) {
+    const src = spec.from || {};
+    const bits = [];
+    const label = { L: 'length', H: 'height', T: 'thickness', d: 'hole Ø', n: 'holes' };
+    const bySrc = { typed: [], read: [], example: [] };
+    for (const k of ['L', 'H', 'T', 'd', 'n']) if (src[k]) bySrc[src[k]].push(label[k] + ' ' + spec[k]);
+    if (bySrc.typed.length) bits.push('from your line: ' + bySrc.typed.join(', '));
+    if (bySrc.read.length) bits.push('read from the drawing: ' + bySrc.read.join(', '));
+    if (bySrc.example.length) bits.push('example values: ' + bySrc.example.join(', '));
+    note.textContent = bits.join(' · ');
+    note.classList.toggle('ok', bySrc.typed.length > 0 || bySrc.read.length > 0);
+  }
+}
+
+const fmt = (n) => (Math.round(n * 100) / 100).toString();
+
+function loadImage(file) {
+  const fr = new FileReader();
+  fr.onload = () => {
+    lastImage = fr.result;
+    const img = $('#draw-img');
+    img.src = lastImage;
+    $('#dropzone').style.display = 'none';
+    $('#draw-src').textContent = 'Photo · ' + (file.name || 'camera').slice(0, 22);
+    runOCR();
+  };
+  fr.readAsDataURL(file);
+}
+
+async function getWorker() {
+  if (ocrWorker) return ocrWorker;
+  if (!window.Tesseract) throw new Error('ocr-unavailable');
+  ocrWorker = await window.Tesseract.createWorker('eng', 1, {
+    workerPath: 'vendor/tess/worker.min.js',
+    corePath: 'vendor/tess/',
+    langPath: 'vendor/tess',
+    gzip: true,
+    logger: (m) => { if (m.status && m.status.includes('recognizing')) $('#read-note').textContent = 'Reading the drawing…'; }
+  });
+  return ocrWorker;
+}
+
+async function runOCR() {
+  if (!lastImage) return;
+  const note = $('#read-note');
+  note.textContent = 'Reading the drawing…';
+  note.classList.remove('ok');
+  try {
+    const w = await getWorker();
+    const { data } = await w.recognize(lastImage);
+    const text = (data.text || '').replace(/\n/g, ' ');
+    const parsed = parseDims(text, 'mm');
+    const found = ['L', 'H', 'T', 'd'].filter(k => parsed.got && parsed.got[k]);
+    if (!found.length) {
+      readSpec = null;
+      note.textContent = 'No numbers could be read off this drawing — type them below and the model follows you.';
+      recompute();
+      return;
+    }
+    readSpec = parsed;
+    recompute();
+    note.classList.add('ok');
+    note.textContent = 'Read from the drawing: ' + found.map(k => ({ L: 'length', H: 'height', T: 'thickness', d: 'hole Ø' }[k]) + ' ' + parsed[k]).join(', ') + ' — type anything to correct it.';
+  } catch (e) {
+    note.textContent = 'Could not read the drawing here — type the numbers and it still builds.';
+    console.warn('ocr', e);
+  }
+}
+
+function download() {
+  try {
+    const geo = mesh.geometry.clone();
+    geo.rotateX(-Math.PI / 2);
+    geo.computeVertexNormals();
+    const blob = toSTL(geo);
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `draft-part-${fmt(spec.L)}x${fmt(spec.H)}x${fmt(spec.T)}mm.stl`;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    toast('STL saved · ' + a.download);
+  } catch (e) {
+    toast('Could not build the file: ' + e.message);
+  }
+}
+
+export function setDrawTheme(isDark) {
+  dark = isDark;
+  if (mesh) {
+    mesh.material.color.set(isDark ? 0x3a3a3e : 0xece8e0);
+    edges.material.color.set(isDark ? 0xEDE6DA : 0x1B2A41);
+  }
+}
+
+export function tick() {
+  if (!renderer) return;
+  controls.update();
+  renderer.render(scene, camera);
+}
+
+function toast(msg) {
+  const t = $('#toast');
+  t.textContent = msg; t.classList.add('on');
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => t.classList.remove('on'), 2600);
+}

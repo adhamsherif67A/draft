@@ -1,0 +1,303 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#FBF6EE">
+<title>Draft</title>
+<link rel="stylesheet" href="css/draft.css">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
+<script src="vendor/tess/tesseract.min.js"></script>
+<link rel="icon" href="assets/favicon.svg">
+</head>
+<body>
+<div class="app">
+
+  <!-- ============ HOME ============ -->
+  <section class="screen on" id="screen-home">
+    <header class="hdr">
+      <button class="brand" data-go="home" aria-label="Draft, home">
+        <span class="mark" id="mark1"></span><span class="word">Draft</span>
+      </button>
+      <div class="right">
+        <span class="label" id="shelf-label">Your shelf · Fall 2026</span>
+        <button class="theme-tgl" id="theme-tgl" aria-label="Switch between light and dark">
+          <span class="dot"></span><span id="theme-name">Light</span>
+        </button>
+      </div>
+    </header>
+    <div class="hrule"></div>
+    <div class="home">
+      <div class="home-grid">
+        <article class="sheet" id="obj-draw" tabindex="0" role="link" aria-label="Drawings: a photo, then a part">
+          <h2>Drawings</h2>
+          <p class="sub">A photo, then a part.</p>
+          <div class="art"><img src="assets/drawing-example.svg" alt="" style="width:100%;height:auto"></div>
+          <div class="foot">
+            <span>3D · STL</span><span id="sheet-dims">120 × 80 × 24</span><span>SolidWorks</span>
+          </div>
+        </article>
+
+        <article class="bookobj" id="obj-lec" tabindex="0" role="link" aria-label="Lectures: every lecture, kept as a book">
+          <div class="cover">
+            <div class="tab"></div>
+            <div class="frame">
+              <div class="top" id="cover-faculty">Faculty of Engineering</div>
+              <div class="mid">
+                <h2>Lectures</h2>
+                <div class="it">Every lecture, kept as a book.</div>
+                <div class="rule"></div>
+              </div>
+              <div class="bot">
+                <div id="cover-course">No lectures yet</div>
+                <div class="d" id="cover-date">Record one to begin</div>
+                <div>Fall 2026</div>
+              </div>
+            </div>
+            <div class="spine"><span id="cover-spine">Draft</span></div>
+          </div>
+          <div class="shadow"></div>
+        </article>
+      </div>
+    </div>
+    <div class="home-foot">
+      <span class="label" id="home-foot-left">Two tools, one shelf</span>
+      <span class="label" id="home-foot-right"></span>
+    </div>
+  </section>
+
+  <!-- ============ SETUP ============ -->
+  <section class="screen" id="screen-setup">
+    <header class="hdr">
+      <button class="brand" data-go="home"><span class="mark" id="mark2"></span><span class="word">Draft</span></button>
+      <div class="right"><span class="label">New lecture</span>
+        <button class="theme-tgl" data-theme-btn><span class="dot"></span><span>Theme</span></button>
+      </div>
+    </header>
+    <div class="hrule"></div>
+    <div class="setup">
+      <form class="setup-card" id="setup-form" autocomplete="off">
+        <div class="label terra">Lecture</div>
+        <h2>What are we recording?</h2>
+        <p class="sub">The cover takes the name, the course and the date.</p>
+        <div class="field"><label for="f-title">Lecture name</label><input id="f-title" placeholder="BGP Hijacking" required></div>
+        <div class="row2">
+          <div class="field"><label for="f-course">Course</label><input id="f-course" placeholder="Advanced Networks"></div>
+          <div class="field"><label for="f-code">Code</label><input id="f-code" placeholder="CS 452"></div>
+        </div>
+        <div class="row2">
+          <div class="field"><label for="f-date">Date</label><input id="f-date" type="date"></div>
+          <div class="field"><label for="f-lang">Speech</label>
+            <select id="f-lang">
+              <option value="ar">Arabic</option>
+              <option value="en">English</option>
+            </select>
+          </div>
+        </div>
+        <div class="row2" style="margin-top:6px">
+          <button class="btn" type="submit">Start recording</button>
+          <button class="btn line" type="button" data-go="home">Cancel</button>
+        </div>
+        <p class="setup-note" id="setup-note">Microphone only. Nothing leaves this laptop.</p>
+      </form>
+    </div>
+  </section>
+
+  <!-- ============ RECORD ============ -->
+  <section class="screen" id="screen-record">
+    <header class="hdr">
+      <button class="brand" data-go="home"><span class="mark" id="mark3"></span><span class="word">Draft</span></button>
+      <div class="rec-status">
+        <span class="rec-dot" id="rec-dot"></span>
+        <span class="lbl" id="rec-state">Recording</span>
+        <span class="sep"></span>
+        <span class="timer num" id="rec-timer">00:00:00</span>
+      </div>
+      <div class="right">
+        <div class="rec-meta" id="rec-meta"></div>
+        <div class="rec-ctl">
+          <button class="ghost act" id="btn-lang">AR</button>
+          <button class="ghost" id="btn-engine" title="Which recognizer is listening">Local</button>
+          <button class="stop-btn" id="btn-stop"><span class="sq"></span>Stop</button>
+        </div>
+      </div>
+    </header>
+    <div class="rec-main">
+      <div class="transcript" id="transcript">
+        <p class="rec-hint" id="rec-hint">Listening. Speak normally; the words appear as you go.</p>
+      </div>
+    </div>
+    <footer class="rec-foot">
+      <span class="lab hide-sm" id="mic-label">Microphone · <b>16 kHz</b></span>
+      <div class="wave" id="wave"></div>
+      <span class="lab hide-sm" id="foot-right">Becomes a book</span>
+      <button class="ghost" id="btn-pause">Pause</button>
+    </footer>
+  </section>
+
+  <!-- ============ BOOK ============ -->
+  <section class="screen" id="screen-book">
+    <header class="hdr">
+      <button class="brand" data-go="home"><span class="mark" id="mark4"></span><span class="word">Draft</span></button>
+      <div class="right">
+        <button class="theme-tgl" data-theme-btn><span class="dot"></span><span>Theme</span></button>
+        <span class="label" id="book-hdr-label"></span>
+      </div>
+    </header>
+    <div class="hrule"></div>
+
+    <!-- closed -->
+    <div class="book-wrap" id="book-closed" style="align-items:center">
+      <div class="bookobj" id="open-book" tabindex="0" role="button" aria-label="Open the book" style="max-width:420px">
+        <div class="cover">
+          <div class="tab"></div>
+          <div class="frame">
+            <div class="top" id="bc-faculty">Faculty of Engineering</div>
+            <div class="mid">
+              <h2 id="bc-title" style="font-size:clamp(30px,3.6vw,44px)">Lecture</h2>
+              <div class="it" id="bc-sub">Kept as a book.</div>
+              <div class="rule"></div>
+            </div>
+            <div class="bot">
+              <div id="bc-course">Course</div>
+              <div class="d" id="bc-date">Date</div>
+              <div>Fall 2026</div>
+            </div>
+          </div>
+          <div class="spine"><span id="bc-spine">Draft</span></div>
+        </div>
+        <div class="shadow"></div>
+      </div>
+    </div>
+
+    <!-- open -->
+    <div class="book-wrap" id="book-open" style="display:none">
+      <div style="width:100%;display:flex;justify-content:center;align-items:flex-start;max-width:1400px">
+        <div style="flex:1;min-width:0;max-width:1080px">
+          <div class="mtabs" id="mtabs">
+            <button data-tab="expl" class="on">Explanation</button>
+            <button data-tab="prob">Problems</button>
+            <button data-tab="ask">Ask</button>
+          </div>
+          <div class="spread">
+            <div class="page left" id="page-expl">
+              <div class="run"><span id="run-left">Lecture</span><span id="run-left2">Chapter one</span></div>
+              <div class="chap">Chapter one</div>
+              <h3 id="expl-title">Explanation</h3>
+              <div class="body" id="expl-body"></div>
+              <div class="pgnum" id="pg-left">42</div>
+            </div>
+            <div class="page right" id="page-prob">
+              <div class="run"><span id="run-right">Problems</span><span id="run-right2">Chapter two</span></div>
+              <div class="chap">Chapter two</div>
+              <h3 id="prob-title">Problems</h3>
+              <div class="body" id="prob-body"></div>
+              <div class="pgnum" id="pg-right">43</div>
+            </div>
+            <div class="page right hide-sm" id="page-ask" style="display:none;grid-column:1 / -1">
+              <div class="run"><span>Ask</span><span id="run-ask">Chapter three</span></div>
+              <div class="chap">Chapter three</div>
+              <h3>Ask this lecture</h3>
+              <div class="ask">
+                <div class="ask-log" id="ask-log"></div>
+                <div class="suggest" id="ask-suggest"></div>
+                <form class="ask-form" id="ask-form">
+                  <input id="ask-input" placeholder="Ask anything from this lecture" autocomplete="off">
+                  <button type="submit">Ask</button>
+                </form>
+              </div>
+            </div>
+          </div>
+        </div>
+        <aside class="rail" id="rail">
+          <div class="h"><span>Contents</span><span class="label" style="font-size:9px" id="rail-mark"></span></div>
+          <div class="items">
+            <button data-tab="expl" class="on"><span class="n">1</span>Explanation</button>
+            <button data-tab="prob"><span class="n">2</span>Problems</button>
+            <button data-tab="ask"><span class="n">3</span>Ask</button>
+          </div>
+          <div class="note">Ask anything about this lecture — the answer comes from what was said in it.</div>
+          <div class="meta" id="rail-meta"></div>
+        </aside>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ DRAW ============ -->
+  <section class="screen" id="screen-draw">
+    <header class="hdr">
+      <button class="brand" data-go="home"><span class="mark" id="mark5"></span><span class="word">Draft</span></button>
+      <div class="right">
+        <button class="theme-tgl" data-theme-btn><span class="dot"></span><span>Theme</span></button>
+        <span class="label">Drawing tool</span>
+      </div>
+    </header>
+    <div class="hrule"></div>
+    <div class="draw">
+      <div class="kicker">Drawing tool</div>
+      <h1>From paper to part</h1>
+      <p class="lede">Photograph the drawing, dimensions and all, or type the numbers. The model comes back beside it, ready to open in SolidWorks.</p>
+
+      <div class="panels">
+        <div class="panel">
+          <div class="ph"><span>Drawing</span><span id="draw-src">Example</span></div>
+          <div class="stage" id="draw-stage">
+            <img id="draw-img" src="assets/drawing-example.svg" alt="The drawing being read">
+            <div class="dropzone" id="dropzone" style="display:none">
+              <div class="icn">+</div>
+              <div class="big">Photograph the drawing</div>
+              <div class="sm">A photo, a scan, or the numbers typed below</div>
+            </div>
+          </div>
+        </div>
+        <div class="panel">
+          <div class="ph"><span>Model</span><span>3D · STL</span></div>
+          <div class="stage" id="model-stage"><canvas id="gl"></canvas></div>
+        </div>
+      </div>
+
+      <div class="cap">
+        <span id="cap-left">Dimensions in your own hand</span>
+        <span id="cap-right">Part measures <b id="cap-dims">120 × 80 × 24 mm</b></span>
+      </div>
+
+      <div class="dims">
+        <div class="f">
+          <label for="dims-input">Dimensions</label>
+          <input id="dims-input" type="text" spellcheck="false"
+                 placeholder="length 120, height 80, depth 24, two holes 12">
+          <div class="read-note" id="read-note"></div>
+        </div>
+        <div class="side">
+          <div class="seg" id="shape-seg">
+            <button data-shape="plate" class="on">Plate</button>
+            <button data-shape="bracket">Bracket</button>
+          </div>
+          <select id="unit-sel" aria-label="Units">
+            <option value="mm">mm</option>
+            <option value="cm">cm</option>
+            <option value="in">inch</option>
+          </select>
+          <label class="btn line tiny" for="file-input" style="margin:0">Photo</label>
+          <input id="file-input" type="file" accept="image/*" capture="environment" style="display:none">
+          <button class="btn line tiny" id="btn-read" type="button">Read drawing</button>
+        </div>
+      </div>
+
+      <div class="draw-foot">
+        <div class="ex">
+          <span class="k">Export</span>
+          <span class="v">STL — opens in SolidWorks, Fusion, any slicer</span>
+        </div>
+        <button class="btn" id="btn-stl">Download model</button>
+      </div>
+      <p class="limit"><b>The edge of it:</b> parts that are one flat profile pushed to a thickness — plates, brackets, parts with holes through them. Not sections, not tolerances, not revolve or fillet features.</p>
+    </div>
+  </section>
+
+</div>
+<div class="toast" id="toast"></div>
+
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
