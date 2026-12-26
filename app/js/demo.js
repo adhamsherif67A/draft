@@ -16,17 +16,17 @@ export const QUESTION = 'ايه اللي بيحدد الـ pressure في الد�
 
 const LINES = [
   'النهاردة هنتكلم عن الـ pressure control في الـ hydraulic system، وهنربطه بالـ ROV اللي شفناه الأسبوع اللي فات.',
-  'في أي hydraulic circuit فيه حاجتين لازم نتحكم فيهم: الـ flow rate والـ pressure.',
-  'الـ pressure بيتولد من الـ load نفسه، مش من الـ pump.',
-  'الـ pump بتدي flow، والـ resistance اللي في الـ circuit هي اللي بتخلي الـ pressure يطلع.',
-  'لو الـ load زاد، الـ pressure بيزيد معاه، والـ flow بيقل.',
-  'عشان كده بنحط relief valve، بيفتح عند pressure معين ويرجع الزيادة للـ tank.',
-  'الـ relief valve ده أمان، مش وسيلة تحكم. لو شغال على طول يبقى فيه مشكلة في التصميم.',
+  'في أي hydraulic circuit فيه حاجتين بنتحكم فيهم: الـ flow rate والـ pressure.',
+  'الـ pump هي اللي بتدي الـ flow، بس هي مش اللي بتحدد الـ pressure.',
+  'الـ pressure بيتحدد بالـ load: كل ما الـ load يزيد، الـ pressure يزيد معاه.',
+  'لو الـ load زاد والـ pump لسه بيدي نفس الـ flow، الـ pressure بيطلع لحد ما حاجة تفتح.',
+  'عشان كده بنحط relief valve مضبوط على pressure أقصى، بيفتح ويرجع الزيادة للـ tank.',
+  'الـ relief valve أمان، مش وسيلة تحكم. لو شغال على طول يبقى فيه مشكلة في التصميم.',
   'مسألة: عندنا pump بيدي 20 liter per minute، والـ relief valve مضبوط على 150 bar.',
   'لو الـ load محتاج 100 bar بس، الـ pressure هيقف عند 100، والباقي بيرجع من الـ relief valve.',
-  'يعني الـ pressure مش بيتحدد بالـ pump، بيتحدد بالـ load، والـ relief valve بيحمي الدايرة.',
-  'في الـ ROV بنستخدم proportional valve عشان نقدر نتحكم في السرعة، مش on off بس.',
-  'خلاصة المحاضرة: الـ load بيحدد الـ pressure، والـ relief valve بيحمي، والـ proportional valve بيتحكم.'
+  'السرعة مش بتتحدد بالـ pressure، بتتحدد بالـ flow. عشان كده بنستخدم proportional valve.',
+  'الـ proportional valve بيقلل الـ flow اللي رايح للـ actuator، فالحركة تبقى أبطأ، والـ pressure يفضل زي ما هو.',
+  'خلاصة المحاضرة: الـ load بيحدد الـ pressure، والـ relief valve بيحمي، والـ proportional valve بيتحكم في الـ flow وبالتالي في السرعة.'
 ];
 
 const GAP = 2200;          // ms a line takes to be "said"

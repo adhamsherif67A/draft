@@ -204,7 +204,7 @@ function paintDoors() {
     <div class="door" data-door="dwg" role="button" tabindex="0" aria-label="Open drawings">
       <div class="dcover"><img data-art="cover-drawings" src="${artPath('cover-drawings')}" alt="" width="640" height="200" draggable="false"></div>
       <h2>Drawings <span class="n">${list.length}</span></h2>
-      <div class="count">${list.length ? `${list.length} sheet${list.length === 1 ? '' : 's'} · ${ok} part${ok === 1 ? '' : 's'} built and checked` : 'no sheets yet · a photo becomes a part'}</div>
+      <div class="count">${list.length ? `${list.length} sheet${list.length === 1 ? '' : 's'} · ` + (ok ? `${ok} part${ok === 1 ? '' : 's'} built and checked` : 'not checked yet') : 'no sheets yet · a photo becomes a part'}</div>
       <p>A photo of a dimensioned drawing becomes a part you can turn over, check, and take into SolidWorks. The sheet keeps its own size and its own history.</p>
       <div class="inside"><div class="lbl">Inside</div>${dwgInside}</div>
       <div class="go">
@@ -1200,6 +1200,19 @@ function renderSources(lec) {
     const D = await import('./demo.js');
     const lec = D.lecture(today());
     localStorage.setItem(KEY, JSON.stringify([lec]));
+    // One sample part, so the drawings door is not an empty page either. It is
+    // named a sample: nothing here pretends he traced it.
+    const PKEY = 'draft.parts';
+    const have = JSON.parse(localStorage.getItem(PKEY) || '[]');
+    if (!Array.isArray(have) || !have.length) {
+      const iso = new Date().toISOString();
+      localStorage.setItem(PKEY, JSON.stringify([{
+        id: 'part-sample', sample: true, name: 'Sample bracket 100 × 36',
+        at: iso, date: iso.slice(0, 10), L: 100, H: 36, T: 24, unit: 'mm',
+        shape: 'profile', profile: [[0,0],[100,0],[100,24],[24,24],[24,36],[0,36]],
+        check: null, exported: null
+      }]));
+    }
     selLecId = lec.id;
     paintHome();
     nav('book', { lec: lec.id });   // over the home entry, so Back lands on the menu

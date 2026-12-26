@@ -54,7 +54,7 @@ export function mountBook(lec) {
     $('#prob-body').innerHTML = problems.map((lines, i) => `
       <div class="problem">
         <div class="stamp">Problem ${i + 1}</div>
-        <h4>${esc(titleFrom(lines[0]))}</h4>
+        <h4>${esc(String(lines[0].text || '').replace(/^(مسألة|مساله|problem)\s*[:：]?\s*/i, '').trim())}</h4>
         ${paragraphs(lines.slice(1).length ? lines.slice(1) : lines)}
       </div>`).join('');
   } else {
@@ -84,7 +84,7 @@ function paragraphs(lines) {
   const out = [];
   for (let i = 0; i < lines.length; i += 3) {
     const chunk = lines.slice(i, i + 3).map(l => l.text.trim()).join(' ');
-    if (chunk) out.push('<p>' + esc(chunk) + '</p>');
+    if (chunk) out.push('<p dir="auto">' + esc(chunk) + '</p>');
   }
   return out.join('');
 }

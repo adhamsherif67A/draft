@@ -283,9 +283,10 @@ html[data-theme="dark"]{
 .as-meta{font-size:11.5px;color:var(--s-faint);margin-top:12px}
 
 /* the line an answer came from, marked in the notebook */
-.lit{color:inherit;background:rgba(226,84,28,.17);box-shadow:0 0 0 4px rgba(226,84,28,.17);border-radius:2px}
+.lit{color:inherit;background:rgba(226,84,28,.17);border-radius:2px;padding:0 .06em;
+  -webkit-box-decoration-break:clone;box-decoration-break:clone}
 html.sheet-open,html.sheet-open body{overflow:hidden}
-html[data-theme="dark"] .lit{background:rgba(255,122,61,.22);box-shadow:0 0 0 4px rgba(255,122,61,.22)}
+html[data-theme="dark"] .lit{background:rgba(255,122,61,.22)}
 
 @media (max-width:880px){
   .hero{gap:12px;padding:26px 0 2px}
