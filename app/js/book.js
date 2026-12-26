@@ -36,9 +36,10 @@ export function mountBook(lec) {
 
   const { explanation, problems, rest } = chapterize(segs);
 
-  const head = segs[0] ? segs[0].text : 'This lecture';
-  const cleanHead = head.length > 64 ? head.slice(0, 61).trim() + '…' : head;
-  $('#expl-title').textContent = cleanHead.replace(/[.:]$/, '');
+  // The chapter title is the lecture's own name. The opening line stays in the
+  // body, where it belongs: slicing it into the headline left "…hydraulic
+  // syst…" at the top of the main page, which reads as a failed render.
+  $('#expl-title').textContent = String(lec.title || 'Lecture').replace(/[.:]$/, '');
   let leftLines = explanation.length ? explanation : rest;
   let spill = [];
   if (!problems.length && leftLines.length > 4) {
