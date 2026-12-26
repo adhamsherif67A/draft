@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 200" width="640" height="200" preserveAspectRatio="xMidYMid slice" role="img" aria-label="An isometric part with its dimensions">
+  <defs>
+    <pattern id="dots" width="16" height="16" patternUnits="userSpaceOnUse">
+      <circle cx="1.5" cy="1.5" r="1.2" fill="#0F1215" fill-opacity=".10"/>
+    </pattern>
+    <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse">
+      <path d="M0,1 L9,5 L0,9 z" fill="#E2541C" fill-opacity=".9"/>
+    </marker>
+  </defs>
+  <rect width="640" height="200" fill="#F7F8FA"/>
+  <rect width="640" height="200" fill="url(#dots)"/>
+  <g stroke="#0F1215" stroke-opacity=".42" stroke-width="1.2" stroke-linejoin="round">
+    <path d="M400 54 L480 86 L400 118 L320 86 Z" fill="#F1EFEA"/>
+    <path d="M320 86 L400 118 L400 152 L320 120 Z" fill="#DCD8CF"/>
+    <path d="M480 86 L400 118 L400 152 L480 120 Z" fill="#E8E4DC"/>
+  </g>
+  <g stroke="#0F1215" stroke-opacity=".26" stroke-width=".8">
+    <path d="M320 86 V34"/>
+    <path d="M480 86 V34"/>
+    <path d="M480 86 H520"/>
+    <path d="M480 120 H520"/>
+  </g>
+  <g stroke="#E2541C" stroke-opacity=".85" stroke-width=".9" marker-start="url(#ar)" marker-end="url(#ar)">
+    <path d="M323 40 H477"/>
+    <path d="M514 88 V118"/>
+  </g>
+  <g fill="#0F1215" fill-opacity=".62" font-family="system-ui, sans-serif" font-size="13" letter-spacing=".04em">
+    <text x="400" y="32" text-anchor="middle">100</text>
+    <text x="527" y="103" transform="rotate(-90 527 103)" text-anchor="middle">24</text>
+  </g>
+</svg>

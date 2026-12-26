@@ -42,16 +42,16 @@
   <!-- ============ HOME: the two doors ============ -->
   <section class="screen on" id="screen-home">
     <div class="wrap">
-      <header class="dtop">
-        <button class="brand" data-go="home" aria-label="Datum, home">
-          <span class="mark" id="mark1"></span>
-          <span class="word">Datum</span>
-        </button>
+      <header class="dtop dtop-slim">
         <div class="dtop-r">
           <span id="term-label">Fall 2026</span>
           <button class="theme" data-theme-btn aria-label="Switch between light and dark"><i></i><span>Light</span></button>
         </div>
       </header>
+      <div class="hero">
+        <span class="mark" id="mark1"></span>
+        <span class="word">Datum</span>
+      </div>
       <div class="doors" id="doors"></div>
       <div class="dfoot">
         <span>Everything stays on this laptop &middot; works with no model downloaded</span>
@@ -381,6 +381,25 @@
 </div>
 <div class="toast" id="toast"></div>
 
-<script type="module" src="js/app.js?v=19"></script>
+<!-- an answer, opened: the whole answer, the line it came from, and the way into the notebook -->
+<div class="anssheet" id="ans-sheet" hidden>
+  <div class="anssheet-bd" data-ans-close></div>
+  <div class="anssheet-card" role="dialog" aria-modal="true" aria-labelledby="as-q">
+    <button class="anssheet-x" data-ans-close aria-label="Close the answer">
+      <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M3 3 L13 13 M13 3 L3 13" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" fill="none"/></svg>
+    </button>
+    <div class="as-lec" id="as-lec"></div>
+    <h2 class="as-q" id="as-q"></h2>
+    <div class="as-a" id="as-a"></div>
+    <div class="as-src" id="as-src">
+      <div class="as-lbl">The lines it came from</div>
+      <div class="as-lines" id="as-lines"></div>
+      <button class="btn btn-primary" id="as-open">Open the notebook at this line</button>
+    </div>
+    <div class="as-meta" id="as-meta"></div>
+  </div>
+</div>
+
+<script type="module" src="js/app.js?v=20"></script>
 </body>
 </html>
