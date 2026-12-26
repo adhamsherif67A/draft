@@ -232,6 +232,8 @@ html[data-theme="dark"] .theme-tgl .dot::after{opacity:0}
 .page h3{font-family:"Playfair Display","Amiri",Georgia,serif;font-weight:400;font-size:clamp(22px,2.4vw,32px);margin:0 0 18px;letter-spacing:-.01em;line-height:1.15}
 .page .body{font-size:16px;line-height:1.75;color:var(--ink);opacity:.92}
 .page .body p{margin:0 0 14px}
+/* an Arabic paragraph runs from its own right edge, not the page's left */
+.page .body p[dir="auto"],.problem h4{text-align:start}
 .page .pgnum{position:absolute;bottom:18px;font-size:10px;color:var(--faint);letter-spacing:.1em}
 .page.left .pgnum{left:clamp(20px,3.2vw,44px)}
 .page.right .pgnum{right:clamp(20px,3.2vw,44px)}
