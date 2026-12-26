@@ -1,7 +1,16 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120">
-  <path d="M14 30 H78 M14 30 V112 H96 V34" fill="none" stroke="#1B2A41" stroke-width="4" stroke-linecap="square"/>
-  <path d="M96 6 L114 15 L96 24 L78 15 Z" fill="#FBF6EE" stroke="#1B2A41" stroke-width="3.4" stroke-linejoin="round"/>
-  <path d="M78 15 L96 24 L96 34 L78 25 Z" fill="#1B2A41"/>
-  <path d="M114 15 L96 24 L96 34 L114 25 Z" fill="#1B2A41" opacity=".5"/>
-  <path d="M78 25 L96 34" stroke="#C25A3A" stroke-width="3" fill="none"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Datum">
+  <defs>
+    <linearGradient id="tile" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#EDEDEA"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#tile)"/>
+  <rect x="1" y="1" width="510" height="510" rx="111" fill="none" stroke="#14171A" stroke-opacity=".16"/>
+  <g transform="translate(256 262) scale(1.14)">
+    <path d="M-176 -40 L0 16 L0 84 L-176 28 Z" fill="#E4551A"/>
+    <path d="M176 -40 L0 16 L0 84 L176 28 Z" fill="#B83207"/>
+    <path d="M-176 -40 L0 -96 L176 -40 L0 16 Z" fill="#14171A"/>
+    <ellipse cx="-86" cy="-36" rx="26" ry="14" fill="#F7F6F2"/>
+    <ellipse cx="86" cy="-36" rx="26" ry="14" fill="#F7F6F2"/>
+  </g>
 </svg>

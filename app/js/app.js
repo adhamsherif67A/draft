@@ -1,19 +1,23 @@
 import { createEngine, hasGoogle, warmLocal } from './stt.js';
 import { mountBook, ask, renderAsk } from './book.js';
 import { partSVG } from './geometry.js';
-import { parts, renamePart, rangeLabel } from './parts.js';
+import { parts, renamePart, removePart } from './parts.js';
 import { mmss } from './text.js';
 
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
 
 /* ---------- logo mark ---------- */
-const MARK = `<svg viewBox="0 0 120 120" width="100%" height="100%" aria-hidden="true">
-  <path d="M14 30 H78 M14 30 V112 H96 V34" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="square"/>
-  <path d="M96 6 L114 15 L96 24 L78 15 Z" fill="var(--logo-top,#FBF6EE)" stroke="currentColor" stroke-width="3.4" stroke-linejoin="round"/>
-  <path d="M78 15 L96 24 L96 34 L78 25 Z" fill="currentColor"/>
-  <path d="M114 15 L96 24 L96 34 L114 25 Z" fill="currentColor" opacity=".5"/>
-  <path d="M78 25 L96 34" stroke="#C25A3A" stroke-width="3" fill="none"/>
+const MARK = `<svg viewBox="0 0 512 512" width="100%" height="100%" aria-hidden="true">
+  <rect width="512" height="512" rx="112" fill="#FFFFFF"/>
+  <rect x="1" y="1" width="510" height="510" rx="111" fill="none" stroke="#14171A" stroke-opacity=".18"/>
+  <g transform="translate(256 262) scale(1.14)">
+    <path d="M-176 -40 L0 16 L0 84 L-176 28 Z" fill="#E4551A"/>
+    <path d="M176 -40 L0 16 L0 84 L176 28 Z" fill="#B83207"/>
+    <path d="M-176 -40 L0 -96 L176 -40 L0 16 Z" fill="#14171A"/>
+    <ellipse cx="-86" cy="-36" rx="26" ry="14" fill="#F7F6F2"/>
+    <ellipse cx="86" cy="-36" rx="26" ry="14" fill="#F7F6F2"/>
+  </g>
 </svg>`;
 $$('.mark').forEach(el => { el.innerHTML = MARK; });
 
@@ -22,7 +26,7 @@ function applyTheme(t) {
   document.documentElement.setAttribute('data-theme', t);
   localStorage.setItem('draft.theme', t);
   $('#theme-name') && ($('#theme-name').textContent = t === 'dark' ? 'Dark' : 'Light');
-  document.querySelector('meta[name=theme-color]').setAttribute('content', t === 'dark' ? '#0B0B0C' : '#FBF6EE');
+  document.querySelector('meta[name=theme-color]').setAttribute('content', t === 'dark' ? '#0B0B0C' : '#F4F5F6');
   $$('[data-theme-btn] span:last-child').forEach(s => s.textContent = t === 'dark' ? 'Dark' : 'Light');
   if (window.__drawTheme) window.__drawTheme(t === 'dark');
 }
@@ -57,7 +61,9 @@ $$('#theme-tgl, [data-theme-btn]').forEach(b => b.addEventListener('click', () =
 let drawReady = false;
 function show(id) {
   $$('.screen').forEach(s => s.classList.toggle('on', s.id === 'screen-' + id));
-  if (id === 'home' && typeof paintParts === 'function') paintParts();
+  if (id === 'home') paintDoors();
+  if (id === 'lec') paintLec();
+  if (id === 'sheets') paintSheets();
   window.scrollTo(0, 0);
   if (id === 'draw' && !drawReady) {
     drawReady = true;
@@ -89,109 +95,232 @@ function lectures() { try { return JSON.parse(localStorage.getItem(KEY) || '[]')
 function saveLecture(lec) {
   const all = lectures();
   all.unshift(lec);
+  selLecId = lec.id;
   localStorage.setItem(KEY, JSON.stringify(all.slice(0, 40)));
 }
 function lastLecture() { return lectures()[0] || null; }
 
-function paintHome() {
-  const all = lectures();
-  const last = all[0];
-  if (last) {
-    $('#cover-course').textContent = last.code || '';
-    fitOneLine($('#cover-course'), 8.5, 6);
-    const secs = Number(last.duration);
-    const mins = Number.isFinite(secs) && secs > 0 ? Math.max(1, Math.round(secs / 60)) : null;
-    if ($('#cover-title')) $('#cover-title').textContent = last.title || 'Lecture';
-    $('#cover-date').textContent = [fmtShort(last.date), mins ? mins + ' min' : null].filter(Boolean).join(' · ');
-    const term = termOf(last.date);
-    if ($('#cover-term')) $('#cover-term').textContent = term;
-    $('#cover-spine').textContent = last.course || 'Datum';
-    $('#shelf-label').textContent = `Your shelf · ${all.length} lecture${all.length > 1 ? 's' : ''}`;
-  } else {
-    $('#cover-course').textContent = 'No lectures yet';
-    $('#cover-date').textContent = 'Record one to begin';
-    if ($('#cover-title')) $('#cover-title').textContent = 'Lectures';
-  }
-  paintShelf(all);
+/* ---------- the facts a lecture and a sheet are made of ---------- */
+function lecMinutes(l) {
+  const s = Number(l && l.duration);
+  return Number.isFinite(s) && s > 0 ? Math.max(1, Math.round(s / 60)) : null;
 }
-
-function paintPart() {
-  const host = document.querySelector('#obj-draw .art');
-  if (!host) return;
-  let spec = null;
-  try { spec = JSON.parse(localStorage.getItem('draft.lastPart') || 'null'); } catch (e) {}
-  if (!spec) return;
-  const svg = partSVG(spec, 420, 300);
-  if (!svg) return;
-  host.innerHTML = svg;
-  const dims = $('#sheet-dims');
-  if (dims) dims.textContent = `${spec.L} × ${spec.H} × ${spec.T}`;
-}
-
 function shortName(f) {
   const b = String(f || '').split(/[\\/]/).pop();
   return b.length > 26 ? b.slice(0, 23) + '…' : b;
 }
-
-function paintShelf(all) {
-  const host = $('#shelf');
-  const cnt = $('#lec-count');
-  const n = $('#n-lec');
-  if (n) n.textContent = all.length;
-  if (cnt) cnt.textContent = all.length ? `${all.length} lecture${all.length === 1 ? '' : 's'}` : 'no lectures yet';
-  if (!host) return;
-  if (!all.length) {
-    host.innerHTML = '<div class="lec-empty">Nothing here yet. Record a lecture or add one from a file, and it lands here as its own notebook, holding its own sources.</div>';
-    return;
+function lecSources(l) {
+  const out = [];
+  const mins = lecMinutes(l);
+  const lines = Array.isArray(l.segments) ? l.segments.length : 0;
+  if (mins) out.push(['REC', 'Lecture recording', mins + ' min']);
+  if (l.source) {
+    const ext = (String(l.source).split('.').pop() || '').toLowerCase();
+    const kind = ext === 'pdf' ? 'PDF' : (ext === 'pptx' ? 'DECK' : (ext === 'docx' ? 'DOC' : (ext === 'md' || ext === 'txt' ? 'NOTE' : 'FILE')));
+    out.push([kind, shortName(l.source), lines ? lines + ' lines read' : 'imported']);
   }
-  host.innerHTML = all.slice(0, 12).map(l => {
-    const secs = Number(l.duration);
-    const mins = Number.isFinite(secs) && secs > 0 ? Math.max(1, Math.round(secs / 60)) : null;
-    const lines = Array.isArray(l.segments) ? l.segments.length : 0;
-    const srcs = [];
-    if (mins) srcs.push(['REC', 'Lecture recording', mins + ' min']);
-    if (l.source) {
-      const ext = (String(l.source).split('.').pop() || '').toLowerCase();
-      const kind = ext === 'pdf' ? 'PDF' : (ext === 'pptx' ? 'DECK' : (ext === 'docx' ? 'DOC' : (ext === 'md' || ext === 'txt' ? 'NOTE' : 'FILE')));
-      srcs.push([kind, shortName(l.source), lines ? lines + ' lines read' : 'imported']);
-    }
-    if (lines) srcs.push(['TXT', 'Transcript', lines + ' lines']);
-    if (!srcs.length) srcs.push(['—', 'No sources yet', '']);
-    const asked = (l.askLog || []).slice(0, 3);
-    const meta = [l.code || l.course || 'Lecture', fmtBookDate(l.date), mins ? mins + ' min' : null].filter(Boolean).join(' · ');
-    return `<article class="lec-card" data-id="${l.id}">
-      <h3>${escapeHtml(l.title || 'Lecture')}</h3>
-      <div class="lm">${escapeHtml(meta)}</div>
-      <div class="srcs">${srcs.map(([k, t, m]) => `<div class="srow"><span class="k">${escapeHtml(k)}</span><span class="t">${escapeHtml(t)}</span><span class="m">${escapeHtml(m)}</span></div>`).join('')}</div>
-      ${asked.length ? `<div class="asked-h">Recent answers</div>` + asked.map(a =>
-        `<div class="srow"><span class="k">Q</span><span class="t">${escapeHtml(a.q)}</span><span class="m">${escapeHtml(a.cite || '')}</span></div>`).join('') : ''}
-      <div class="acts"><button data-open="${l.id}">Open</button><button class="ghost" data-ask="${l.id}">Ask this lecture</button></div>
-    </article>`;
-  }).join('');
-  host.querySelectorAll('.lec-card').forEach(el => {
-    const l = all.find(x => x.id === el.dataset.id);
-    if (!l) return;
-    el.querySelector('h3').addEventListener('click', () => openBook(l));
-    el.querySelector('[data-open]').addEventListener('click', () => openBook(l));
-    el.querySelector('[data-ask]').addEventListener('click', () => askFromCard(l));
-  });
+  if (lines) out.push(['TXT', 'Transcript', lines + ' lines']);
+  if (!out.length) out.push(['—', 'No sources yet', '']);
+  return out;
+}
+function lecMetaLine(l) {
+  const mins = lecMinutes(l);
+  return [l.code || l.course || 'Lecture', fmtBookDate(l.date), mins ? mins + ' min' : null].filter(Boolean).join(' · ');
+}
+function ansHTML(a) {
+  return `<div class="ans"><div class="q">${escapeHtml(a.q)}</div>` +
+    `<div class="a">${escapeHtml(a.a || '')}</div>` +
+    (a.cite ? `<div class="cite"><span class="chip">${escapeHtml(a.cite)}</span></div>` : '') + '</div>';
 }
 
-function logAsk(q, entry) {
-  const lec = window.__curLec;
-  if (!lec || !q || !entry || entry.failed) return;
-  let cite = '';
-  try {
-    const raw = JSON.stringify(entry);
-    const m = raw.match(/(RECORDING|PDF|SLIDES|NOTES|DRAWING)\\s*·\\s*[^"<\\\\]{1,16}/);
-    if (m) cite = m[0].replace(/\\s+/g, ' ').trim();
-  } catch (e) {}
+/* ---------- home: two doors, each holding what is actually inside ---------- */
+function paintDoors() {
+  const all = lectures(), list = parts();
+  const doors = $('#doors');
+  if (!doors) return;
+  const mins = Math.round(all.reduce((s, l) => s + (Number(l.duration) > 0 ? Number(l.duration) / 60 : 0), 0));
+  const ok = list.filter(p => p.check && p.check.ok).length;
+
+  const lecInside = all.length
+    ? all.slice(0, 3).map(l => `<button class="it" data-open-lec="${l.id}">` +
+        `<span class="r">${escapeHtml(l.title || 'Lecture')}</span>` +
+        `<span class="m">${escapeHtml([fmtBookDate(l.date), lecSources(l).filter(x => x[0] !== '—').length + ' sources'].filter(Boolean).join(' · '))}</span></button>`).join('')
+    : '<div class="none">Nothing recorded yet. A lecture you record or add lands here as its own notebook.</div>';
+  const dwgInside = list.length
+    ? list.slice(0, 3).map(p => `<button class="it" data-open-part="${p.id}">` +
+        `<span class="r">${escapeHtml(p.name || 'Part')}</span>` +
+        `<span class="m">${Math.round(p.L)} × ${Math.round(p.H)} × ${Math.round(p.T)} mm</span></button>`).join('')
+    : '<div class="none">No sheets yet. A drawing you trace becomes a part here, with its size and its checker result.</div>';
+
+  doors.innerHTML = `
+    <div class="door" data-door="lec" role="button" tabindex="0" aria-label="Open lectures">
+      <h2>Lectures <span class="n">${all.length}</span></h2>
+      <div class="count">${all.length ? mins + ' minutes recorded · ' : ''}every source stays with its lecture</div>
+      <p>Each lecture is its own notebook: the recording, whatever you added to it, and every answer it has given, with the line it came from.</p>
+      <div class="inside"><div class="lbl">Inside</div>${lecInside}</div>
+      <div class="go">
+        <button class="btn btn-primary" data-door="lec">Open lectures</button>
+        <button class="btn" data-door-act="record">Record a lecture</button>
+      </div>
+    </div>
+    <div class="door" data-door="dwg" role="button" tabindex="0" aria-label="Open drawings">
+      <h2>Drawings <span class="n">${list.length}</span></h2>
+      <div class="count">${list.length ? `${list.length} sheet${list.length === 1 ? '' : 's'} · ${ok} part${ok === 1 ? '' : 's'} built and checked` : 'no sheets yet · a photo becomes a part'}</div>
+      <p>A photo of a dimensioned drawing becomes a part you can turn over, check, and take into SolidWorks. The sheet keeps its own size and its own history.</p>
+      <div class="inside"><div class="lbl">Inside</div>${dwgInside}</div>
+      <div class="go">
+        <button class="btn btn-primary" data-door="dwg">Open drawings</button>
+        <button class="btn" data-door-act="trace">Trace a drawing</button>
+      </div>
+    </div>`;
+
+  doors.querySelectorAll('[data-door]').forEach(b => b.addEventListener('click', (e) => {
+    e.stopPropagation();
+    show(b.dataset.door === 'lec' ? 'lec' : 'sheets');
+  }));
+  doors.querySelectorAll('[data-door-act]').forEach(b => b.addEventListener('click', (e) => {
+    e.stopPropagation();
+    show(b.dataset.doorAct === 'record' ? 'setup' : 'draw');
+  }));
+  doors.querySelectorAll('[data-open-lec]').forEach(b => b.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const l = lectures().find(x => x.id === b.dataset.openLec);
+    if (l) openBook(l);
+  }));
+  doors.querySelectorAll('[data-open-part]').forEach(b => b.addEventListener('click', (e) => {
+    e.stopPropagation();
+    selPartId = b.dataset.openPart;
+    paintSheets();
+    show('sheets');
+  }));
+  doors.querySelectorAll('.door').forEach(d => d.addEventListener('click', () => show(d.dataset.door === 'lec' ? 'lec' : 'sheets')));
+  doors.querySelectorAll('.door').forEach(d => d.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); show(d.dataset.door === 'lec' ? 'lec' : 'sheets'); }
+  }));
+
+  const t = termOf(all[0] && all[0].date);
+  ['#term-label', '#term-label-2', '#term-label-3'].forEach(id => { const el = $(id); if (el) el.textContent = t; });
+}
+
+/* ---------- the lectures page: a shelf, and the open lecture below it ---------- */
+let selLecId = null;
+
+function paintLec() {
   const all = lectures();
-  const hit = all.find(x => x.id === lec.id);
+  const shelf = $('#lec-shelf'), work = $('#lec-work'), meta = $('#lec-meta');
+  if (!shelf || !work) return;
+  const mins = Math.round(all.reduce((s, l) => s + (Number(l.duration) > 0 ? Number(l.duration) / 60 : 0), 0));
+  if (meta) {
+    meta.textContent = all.length
+      ? `${all.length} notebook${all.length === 1 ? '' : 's'} · ${mins} minute${mins === 1 ? '' : 's'} · every source stays with its lecture`
+      : 'no lectures yet';
+  }
+  if (!all.find(l => l.id === selLecId)) selLecId = all.length ? all[0].id : null;
+
+  shelf.innerHTML = all.slice(0, 12).map(l => {
+    const srcs = lecSources(l).filter(x => x[0] !== '—');
+    const nAns = (l.askLog || []).length;
+    return `<button class="lec${l.id === selLecId ? ' on' : ''}" data-lec="${l.id}">
+      <div class="nm">${escapeHtml(l.title || 'Lecture')}</div>
+      <div class="sub">${escapeHtml(lecMetaLine(l))}</div>
+      <div class="strip">${srcs.slice(0, 3).map(x => `<span class="chip${x[0] === 'REC' ? ' chip-accent' : ''}">${escapeHtml(x[0])}</span>`).join('')}</div>
+      <div class="n">${srcs.length} source${srcs.length === 1 ? '' : 's'} · ${nAns} answer${nAns === 1 ? '' : 's'}</div>
+    </button>`;
+  }).join('') + `<button class="lec new" id="lec-new">+ Record or add a lecture</button>`;
+
+  const sel = all.find(l => l.id === selLecId);
+  if (!sel) {
+    work.style.gridTemplateColumns = '1fr';
+    work.innerHTML = `<div class="srcpanel">
+      <h3>Nothing open yet</h3>
+      <div class="ansempty">Record a lecture, or add one from a file, and it lands on the shelf above as its own notebook. Everything you ask it is answered from that lecture's own sources, and nothing else.</div>
+    </div>`;
+  } else {
+    work.style.gridTemplateColumns = '';
+    const srcs = lecSources(sel);
+    const real = srcs.filter(x => x[0] !== '—').length;
+    const asked = sel.askLog || [];
+    work.innerHTML = `
+      <div class="srcpanel">
+        <h3>This lecture's sources</h3>
+        ${srcs.map(([k, t, m]) => `<div class="srow"><span class="chip${k === 'REC' ? ' chip-accent' : ''}">${escapeHtml(k)}</span>` +
+          `<span class="t">${escapeHtml(t)}</span><span class="m mono">${escapeHtml(m)}</span></div>`).join('')}
+        <div class="openwrap"><button class="btn btn-sm" id="lec-open">Open notebook</button></div>
+      </div>
+      <div class="anscol">
+        <div class="anshead"><span class="h">Recent answers</span><span class="faint" style="font-size:11.5px">${asked.length ? 'from this lecture only' : 'none yet'}</span></div>
+        <div id="lec-answers">${asked.length
+          ? asked.map(ansHTML).join('')
+          : `<div class="ansempty">No questions yet. Ask below and the answer comes from this lecture's own lines, with the line it came from.</div>`}</div>
+        <div class="askwrap">
+          <form class="ask" id="lec-ask" autocomplete="off">
+            <input id="lec-ask-input" dir="auto" placeholder="Ask this lecture — answers come only from its ${real || 'own'} sources">
+            <button type="submit">Ask</button>
+          </form>
+          <div class="asknote">Answers come from these sources only. Nothing outside the notebook is used.</div>
+        </div>
+      </div>`;
+    $('#lec-open').addEventListener('click', () => openBook(sel));
+    $('#lec-ask').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const box = $('#lec-ask-input');
+      const q = box.value.trim();
+      if (!q) return;
+      box.value = '';
+      runLecAsk(sel, q);
+    });
+  }
+
+  shelf.querySelectorAll('[data-lec]').forEach(b => b.addEventListener('click', () => {
+    selLecId = b.dataset.lec;
+    paintLec();
+  }));
+  const nb = $('#lec-new');
+  if (nb) nb.addEventListener('click', () => show('setup'));
+}
+
+/* Ask from the lectures page. The book is mounted quietly behind it, because the
+   index and the answer both come from the lecture's own lines. */
+async function runLecAsk(lec, q) {
+  const list = $('#lec-answers');
+  if (!list) return;
+  const btn = $('#lec-ask button');
+  if (btn) btn.disabled = true;
+  list.insertAdjacentHTML('afterbegin',
+    `<div class="ans pending" id="lec-pending"><div class="q">${escapeHtml(q)}</div><div class="a">Reading the lecture…</div></div>`);
+  if (!window.__curLec || window.__curLec.id !== lec.id) { try { mountBook(lec); } catch (e) {} }
+  let entry = null;
+  try { entry = await ask(q); }
+  catch (e) { entry = { q, none: true, failed: true, why: (e && e.message) || String(e) }; }
+  const p = $('#lec-pending');
+  if (p) p.remove();
+  if (btn) btn.disabled = false;
+  logAsk(q, entry, lec);
+}
+
+/* One place records an answer, so the lectures page and the book never disagree. */
+function logAsk(q, entry, lec) {
+  const target = lec || window.__curLec;
+  if (!target || !q || !entry) return;
+  let a = '';
+  if (entry.failed && !(entry.lines && entry.lines.length)) a = 'Could not answer that here — the on-device model did not start, and nothing in this lecture matched.';
+  else if (entry.none) a = 'This lecture does not cover that.';
+  else if (entry.text) a = entry.text;
+  else if (entry.lines && entry.lines.length) {
+    const seen = new Set();
+    a = entry.lines.map(l => (l.text || '').trim()).filter(t => t && !seen.has(t) && seen.add(t)).join(' ');
+  }
+  a = a.replace(/\s+/g, ' ').trim();
+  if (a.length > 240) a = a.slice(0, 237).trim() + '…';
+  const first = entry.lines && entry.lines[0];
+  const cite = entry.none ? 'not in this lecture' : (first ? ('REC ' + (first.src || mmss(first.t0))) : 'REC');
+  const all = lectures();
+  const hit = all.find(x => x.id === target.id);
   if (!hit) return;
-  hit.askLog = [{ q, cite, at: new Date().toISOString() }].concat(hit.askLog || []).slice(0, 3);
+  hit.askLog = [{ q, a, cite, at: new Date().toISOString() }].concat(hit.askLog || []).slice(0, 3);
   try { localStorage.setItem(KEY, JSON.stringify(all.slice(0, 40))); } catch (e) {}
-  paintShelf(all);
+  paintLec();
+  paintDoors();
 }
 
 function askFromCard(l) {
@@ -201,39 +330,6 @@ function askFromCard(l) {
   if (o) o.style.display = 'flex';
   switchTab('ask');
 }
-
-const lecAskForm = $('#lec-ask-form');
-if (lecAskForm) lecAskForm.addEventListener('submit', (e) => {
-  e.preventDefault();
-  const box = $('#lec-ask-input');
-  const q = box.value.trim();
-  const l = lectures()[0];
-  if (!q || !l) return;
-  box.value = '';
-  askFromCard(l);
-  const ai = $('#ask-input');
-  const f = $('#ask-form');
-  if (ai && f) {
-    ai.value = q;
-    if (f.requestSubmit) f.requestSubmit(); else f.dispatchEvent(new Event('submit', { cancelable: true }));
-  }
-});
-
-/* the two areas: counted tabs, one obvious step between them */
-(function areaTabs() {
-  const tabs = $$('#swtabs .swtab');
-  if (!tabs.length) return;
-  tabs.forEach(t => t.addEventListener('click', () => {
-    tabs.forEach(x => x.classList.toggle('on', x === t));
-    const want = t.dataset.area;
-    const note = $('#area-note');
-    if (note) note.textContent = want === 'lec' ? 'Every lecture keeps its own sources' : 'Every sheet keeps its own dimensions and export';
-    const target = want === 'lec' ? $('#area-lec') : $('#area-dwg');
-    if (target && window.matchMedia('(max-width: 880px)').matches) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  }));
-})();
-
-$('#shelf-new') && $('#shelf-new').addEventListener('click', () => show('setup'));
 
 /* ---------- a lecture that arrives as a file ---------- */
 async function importLecture(file) {
@@ -278,79 +374,166 @@ if (importBtn && importInput) {
   });
 }
 
-/* ---------- the drawings: saved parts ---------- */
-function paintParts() {
-  const host = $('#parts');
+/* ---------- the drawings: a register, and the sheet you have open ---------- */
+let selPartId = null;
+
+function fmtDay(iso) {
+  if (!iso) return '';
+  const d = new Date(iso);
+  return isNaN(d) ? '' : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+}
+function fmtDayTime(iso) {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (isNaN(d)) return '';
+  return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) + ', ' +
+    d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+}
+function checkCell(p) {
+  if (!p.check) return '<span class="pill">not checked</span>';
+  return p.check.ok ? '<span class="pill pill-ok">passed</span>' : '<span class="pill pill-bad">refused</span>';
+}
+
+function paintSheets() {
   const list = parts();
-  const cnt = $('#sheet-parts');
-  const rng = $('#sheet-range');
-  const nd = $('#n-dwg');
-  const dc = $('#dwg-count');
-  if (nd) nd.textContent = list.length;
-  if (dc) dc.textContent = list.length ? `${list.length} sheet${list.length === 1 ? '' : 's'}` : 'no sheets yet';
-  if (cnt) cnt.textContent = list.length ? `${list.length} part${list.length === 1 ? '' : 's'}` : 'No parts yet';
-  if (rng) rng.textContent = rangeLabel(list);
-  if (!host) return;
+  const meta = $('#sheets-meta'), body = $('#sheets-body');
+  if (!body) return;
+  const ok = list.filter(p => p.check && p.check.ok).length;
+  if (meta) {
+    meta.textContent = list.length
+      ? `${list.length} sheet${list.length === 1 ? '' : 's'} · ${ok} part${ok === 1 ? '' : 's'} built and checked · each keeps its own dimensions`
+      : 'no sheets yet';
+  }
   if (!list.length) {
-    host.innerHTML = '<div class="parts-empty">No parts yet. Trace a drawing and download the model, and it lands here with its outline and its size.</div>';
+    body.innerHTML = `<div class="empty-panel">
+      <div class="ep-t">No sheets yet. Photograph a dimensioned drawing, set its size, and the part lands here with its checker result and its own export.</div>
+      <button class="btn btn-primary" id="sheets-empty-trace">Trace a drawing</button></div>`;
+    $('#sheets-empty-trace').addEventListener('click', () => show('draw'));
     return;
   }
-  host.innerHTML = list.map(p => {
-    const svg = partSVG({ L: p.L, H: p.H, T: p.T, profile: p.profile, shape: 'profile' }, 120, 100) || '';
-    const d = p.date ? new Date(p.date + 'T00:00:00') : null;
-    const when = d && !isNaN(d) ? d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : '';
-    const chk = p.check ? (p.check.ok ? 'passed' : 'refused') : 'not checked';
-    const exp = p.exported ? new Date(p.exported).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : 'never';
-    return `<div class="part" data-id="${p.id}">
-      <div class="thumb">${svg}</div>
-      <div class="meta">
-        <div class="nm">${escapeHtml(p.name || 'Part')}</div>
-        <div class="dt">${escapeHtml(when)} · Open</div>
-        <div class="rows">
-          <div class="pr"><span class="k">Size</span><span class="t">${Math.round(p.L)} × ${Math.round(p.H)} × ${Math.round(p.T)} mm</span></div>
-          <div class="pr"><span class="k">Parts</span><span class="t">1</span></div>
-          <div class="pr"><span class="k">Checker</span><span class="t">${chk}</span></div>
-          <div class="pr"><span class="k">Export</span><span class="t">${exp}</span></div>
-        </div>
-      </div>
-      <button class="ren" title="Rename" data-ren="${p.id}">✎</button>
-    </div>`;
-  }).join('');
+  if (!list.find(p => p.id === selPartId)) selPartId = list[0].id;
+  const sel = list.find(p => p.id === selPartId) || list[0];
 
-  host.querySelectorAll('.part').forEach(el => {
-    el.addEventListener('click', (e) => {
-      if (e.target.closest('[data-ren]')) return;
-      localStorage.setItem('draft.openPart', el.dataset.id);
-      show('draw');
+  body.innerHTML = `
+    <div class="table">
+      <div class="thead"><span>Sheet</span><span>Size</span><span>Parts</span><span>Checker</span><span>Export</span><span></span></div>
+      ${list.map(p => `<div class="trow${p.id === sel.id ? ' on' : ''}" data-part="${p.id}">
+        <div><div class="nm">${escapeHtml(p.name || 'Part')}</div>
+          <div class="sub">traced ${escapeHtml(fmtDay(p.date))} · ${(p.profile || []).length} corners</div></div>
+        <div class="cell mono"><span class="lbl">Size</span>${Math.round(p.L)} × ${Math.round(p.H)} × ${Math.round(p.T)} mm</div>
+        <div class="cell mono"><span class="lbl">Parts</span>1</div>
+        <div class="cell"><span class="lbl">Checker</span>${checkCell(p)}</div>
+        <div class="cell mono ${p.exported ? '' : 'faint'}"><span class="lbl">Export</span>${p.exported ? escapeHtml(fmtDay(p.exported)) : 'never'}</div>
+        <div class="acts">
+          <button class="btn btn-sm btn-primary" data-open="${p.id}">Open</button>
+          <button class="btn btn-sm" data-export="${p.id}">Export</button>
+        </div>
+      </div>`).join('')}
+    </div>
+    <div class="inspect">
+      <div class="viewer">
+        ${partSVG({ L: sel.L, H: sel.H, T: sel.T, profile: sel.profile, shape: 'profile' }, 620, 300) || ''}
+        <div class="cap">${Math.round(sel.L)} × ${Math.round(sel.H)} × ${Math.round(sel.T)} mm · ${sel.check && sel.check.ok ? 'closed and checked' : 'not checked'}</div>
+      </div>
+      <div class="facts">
+        <div class="fr"><span class="k">Size</span><span class="v mono">${Math.round(sel.L)} × ${Math.round(sel.H)} × ${Math.round(sel.T)} mm</span></div>
+        <div class="fr"><span class="k">Parts</span><span class="v mono">1</span></div>
+        <div class="fr"><span class="k">Checker</span><span class="v">${checkCell(sel)}</span></div>
+        <div class="fr"><span class="k">Last export</span><span class="v mono">${sel.exported ? escapeHtml(fmtDayTime(sel.exported)) : 'never'}</span></div>
+        <div class="fr"><span class="k">Source</span><span class="v">photo, traced</span></div>
+        <div class="fbtn">
+          <button class="btn btn-primary" data-export="${sel.id}">Export STL</button>
+          <button class="btn" data-open="${sel.id}">Open in the tracer</button>
+          <button class="btn" data-ren="${sel.id}">Rename</button>
+          <button class="btn danger" data-del="${sel.id}">Delete sheet</button>
+        </div>
+        <p class="fnote">${sel.check && sel.check.ok
+          ? 'The checker closed the part and measured it back at the size you typed. The STL is the same outline, so it opens at this size in SolidWorks.'
+          : 'This sheet is not checked yet. Open it in the tracer and it is measured again.'}</p>
+      </div>
+    </div>`;
+
+  body.querySelectorAll('.trow').forEach(row => row.addEventListener('click', (e) => {
+    if (e.target.closest('[data-open]') || e.target.closest('[data-export]')) return;
+    selPartId = row.dataset.part;
+    paintSheets();
+  }));
+  body.querySelectorAll('[data-open]').forEach(b => b.addEventListener('click', (e) => {
+    e.stopPropagation();
+    localStorage.setItem('draft.openPart', b.dataset.open);
+    show('draw');
+  }));
+  body.querySelectorAll('[data-export]').forEach(b => b.addEventListener('click', async (e) => {
+    e.stopPropagation();
+    const part = parts().find(x => x.id === b.dataset.export);
+    if (!part) return;
+    b.disabled = true;
+    const was = b.textContent;
+    b.textContent = 'Building…';
+    let r = null;
+    try {
+      const m = await import('./exportpart.js');
+      r = m.exportPart(part);
+    } catch (err) {
+      r = { ok: false, why: (err && err.message) || String(err) };
+    }
+    b.disabled = false;
+    b.textContent = was;
+    if (r && r.ok) {
+      toast('STL saved · ' + r.name);
+      paintSheets();
+    } else {
+      toast('No file: ' + ((r && r.why) || 'the part could not be built'));
+    }
+  }));
+  body.querySelectorAll('[data-ren]').forEach(b => b.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const p = parts().find(x => x.id === b.dataset.ren);
+    const row = body.querySelector(`.trow[data-part="${b.dataset.ren}"] .nm`);
+    if (!p || !row) return;
+    const input = document.createElement('input');
+    input.className = 'nm';
+    input.value = p.name || '';
+    input.style.cssText = 'font:inherit;font-size:13.5px;font-weight:600;border:0;border-bottom:1px solid var(--s-accent);background:none;color:inherit;width:100%;outline:none;padding:0';
+    row.replaceWith(input);
+    input.focus(); input.select();
+    const done = (save) => {
+      if (save) renamePart(p.id, input.value);
+      paintSheets(); paintDoors();
+    };
+    input.addEventListener('keydown', (ev) => {
+      if (ev.key === 'Enter') done(true);
+      if (ev.key === 'Escape') done(false);
     });
-  });
-  host.querySelectorAll('[data-ren]').forEach(btn => {
-    btn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      const row = btn.closest('.part');
-      const nm = row.querySelector('.nm');
-      const p = parts().find(x => x.id === btn.dataset.ren);
-      if (!p || !nm) return;
-      const input = document.createElement('input');
-      input.className = 'nm';
-      input.value = p.name || '';
-      nm.replaceWith(input);
-      input.focus(); input.select();
-      const done = (save) => {
-        if (save) renamePart(p.id, input.value);
-        paintParts();
-      };
-      input.addEventListener('keydown', (ev) => {
-        if (ev.key === 'Enter') done(true);
-        if (ev.key === 'Escape') done(false);
-      });
-      input.addEventListener('blur', () => done(true));
-    });
-  });
+    input.addEventListener('blur', () => done(true));
+  }));
+  body.querySelectorAll('[data-del]').forEach(b => b.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (!b.classList.contains('armed')) {
+      b.classList.add('armed');
+      b.textContent = 'Delete this sheet?';
+      setTimeout(() => { if (b.isConnected) { b.classList.remove('armed'); b.textContent = 'Delete sheet'; } }, 4000);
+      return;
+    }
+    removePart(b.dataset.del);
+    selPartId = null;
+    paintSheets(); paintDoors();
+  }));
+}
+
+/* the home view is the doors; kept as one name so the import and the recorder
+   do not have to know which screen they land on */
+function paintHome() {
+  paintDoors();
+  paintLec();
+  paintSheets();
 }
 $('#draws-new') && $('#draws-new').addEventListener('click', () => show('draw'));
-paintParts();
-window.addEventListener('focus', paintParts);
+paintDoors();
+paintLec();
+paintSheets();
+window.addEventListener('focus', () => { paintSheets(); paintLec(); });
+
 function countIn(course) { return lectures().filter(l => (l.course || '') === (course || '')).length; }
 // The course line sits on one line whatever its length: step the size down until it fits.
 function fitOneLine(el, max, min) {
@@ -386,7 +569,6 @@ function fmtShort(d) {
   return isNaN(dt) ? d : dt.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
 }
 paintHome();
-paintPart();
 
 /* ---------- setup ---------- */
 const today = () => {

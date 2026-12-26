@@ -70,6 +70,14 @@ export function renamePart(id, name) {
   write(all);
 }
 
+export function setExported(id, iso) {
+  const all = parts();
+  const p = all.find(x => x.id === id);
+  if (!p) return;
+  p.exported = iso || new Date().toISOString();
+  write(all);
+}
+
 export function removePart(id) {
   write(parts().filter(p => p.id !== id));
 }

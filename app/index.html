@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#FBF6EE">
+<meta name="theme-color" content="#F4F5F6">
 <title>Datum</title>
 <script>
   // Opening this file straight off the disk cannot work: browsers block module
@@ -12,7 +12,7 @@
   if (location.protocol === 'file:') {
     document.addEventListener('DOMContentLoaded', function () {
       var d = document.createElement('div');
-      d.setAttribute('style', 'position:fixed;inset:0;z-index:9999;background:#FBF6EE;color:#1B2A41;' +
+      d.setAttribute('style', 'position:fixed;inset:0;z-index:9999;background:#F4F5F6;color:#14171A;' +
         'font-family:Georgia,serif;display:flex;align-items:center;justify-content:center;padding:40px;text-align:center');
       d.innerHTML = '<div style="max-width:520px">' +
         '<div style="font-size:30px;letter-spacing:-.01em">Datum</div>' +
@@ -27,6 +27,7 @@
 </script>
 <link rel="stylesheet" href="css/draft.css">
 <link rel="stylesheet" href="css/ask.css">
+<link rel="stylesheet" href="css/shelf.css">
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
 <link rel="manifest" href="manifest.json">
@@ -38,85 +39,90 @@
 <body>
 <div class="app">
 
-  <!-- ============ HOME ============ -->
+  <!-- ============ HOME: the two doors ============ -->
   <section class="screen on" id="screen-home">
-    <header class="hdr">
-      <button class="brand" data-go="home" aria-label="Datum, home">
-        <span class="mark" id="mark1"></span>
-        <span class="brand-txt"><span class="word">Datum</span>
-        <span class="tagline">A lecture becomes a book. A drawing becomes a part.</span></span>
-      </button>
-      <div class="right">
-        <span class="label" id="shelf-label">Your shelf · Fall 2026</span>
-        <button class="theme-tgl" id="theme-tgl" aria-label="Switch between light and dark">
-          <span class="dot"></span><span id="theme-name">Light</span>
+    <div class="wrap">
+      <header class="dtop">
+        <button class="brand" data-go="home" aria-label="Datum, home">
+          <span class="mark" id="mark1"></span>
+          <span class="word">Datum</span>
         </button>
-      </div>
-    </header>
-    <div class="hrule"></div>
-    <div class="tabs-row">
-      <div class="swtabs" id="swtabs">
-        <button class="swtab on" data-area="lec">Lectures <span class="n" id="n-lec">0</span></button>
-        <button class="swtab" data-area="dwg">Drawings <span class="n" id="n-dwg">0</span></button>
-      </div>
-      <span class="label" id="area-note">Every lecture keeps its own sources</span>
-    </div>
-
-    <div class="home legacy" aria-hidden="true">
-      <div class="home-grid">
-        <article class="sheet" id="obj-draw" tabindex="-1" aria-label="Drawings: a photo, then a part">
-          <h2>Drawings</h2>
-          <div class="art"><img src="assets/drawing-example.svg" alt="" style="width:100%;height:auto"></div>
-          <div class="foot">
-            <span id="sheet-parts">No parts yet</span><span id="sheet-range">—</span>
-          </div>
-        </article>
-        <article class="bookobj" id="obj-lec" tabindex="-1" aria-label="Lectures: every lecture, kept as a book">
-          <div class="cover">
-            <div class="tab"></div>
-            <div class="frame">
-              <div class="top" id="cover-faculty">Faculty of Engineering</div>
-              <div class="mid">
-                <h2 id="cover-title">Lectures</h2>
-                <div class="rule"></div>
-              </div>
-              <div class="bot">
-                <div id="cover-course">No lectures yet</div>
-                <div class="d" id="cover-date">Record one to begin</div>
-                <div id="cover-term">Fall 2026</div>
-              </div>
-            </div>
-            <div class="spine"><span id="cover-spine">Datum</span></div>
-          </div>
-          <div class="shadow"></div>
-        </article>
+        <div class="dtop-r">
+          <span id="term-label">Fall 2026</span>
+          <button class="theme" data-theme-btn aria-label="Switch between light and dark"><i></i><span>Light</span></button>
+        </div>
+      </header>
+      <div class="doors" id="doors"></div>
+      <div class="dfoot">
+        <span>Everything stays on this laptop &middot; works with no model downloaded</span>
+        <span>Datum</span>
       </div>
     </div>
+  </section>
 
-    <div class="areas" id="areas">
-      <section class="area lec" id="area-lec">
-        <div class="zone-h"><span class="zl">Lectures · notebooks you ask</span><span class="zr" id="lec-count">no lectures yet</span></div>
-        <div id="shelf"></div>
-        <div class="area-foot">
-          <button class="shelf-new" id="shelf-new">Record a lecture</button>
-          <button class="shelf-new" id="shelf-import">Add a lecture from a file</button>
+  <!-- ============ LECTURES: the shelf and the open lecture ============ -->
+  <section class="screen" id="screen-lec">
+    <div class="wrap">
+      <header class="dtop">
+        <button class="brand" data-go="home" aria-label="Datum, home">
+          <span class="mark" id="mark6"></span>
+          <span class="word">Datum</span>
+        </button>
+        <div class="dtop-r">
+          <span id="term-label-2">Fall 2026</span>
+          <button class="theme" data-theme-btn aria-label="Switch between light and dark"><i></i><span>Light</span></button>
+        </div>
+      </header>
+      <div class="phead">
+        <div>
+          <button class="back" data-go="home">&larr; Both sections</button>
+          <h1>Lectures</h1>
+          <div class="meta" id="lec-meta">no lectures yet</div>
+        </div>
+        <div class="ha">
+          <button class="btn btn-primary" id="shelf-new">Record a lecture</button>
+          <button class="btn" id="shelf-import">Add from a file</button>
           <input id="import-file" type="file" accept=".txt,.md,.pdf,.docx,.pptx,.mp3,.wav,.m4a,.mp4,.webm,.ogg" style="display:none">
         </div>
-        <div class="read-note" id="import-note" style="margin:6px 0 0"></div>
-        <form class="lec-ask" id="lec-ask-form" autocomplete="off">
-          <input id="lec-ask-input" placeholder="Ask this lecture — answers come only from its sources">
-          <button type="submit">Ask</button>
-        </form>
-      </section>
-      <section class="area dwg" id="area-dwg">
-        <div class="zone-h"><span class="zl">Drawings · artefacts you build</span><span class="zr" id="dwg-count">no sheets yet</span></div>
-        <div class="parts" id="parts"></div>
-        <div class="area-foot"><button class="shelf-new" id="draws-new">Trace a drawing</button></div>
-      </section>
+      </div>
+      <div class="read-note" id="import-note" style="margin:0 0 10px"></div>
+      <div class="shelf" id="lec-shelf"></div>
+      <div class="work" id="lec-work"></div>
+      <div class="dfoot">
+        <span>Every source stays with its lecture &middot; answers come from those sources only</span>
+        <span>Datum</span>
+      </div>
     </div>
-    <div class="home-base">
-      <span>Lectures hold the sources you ask · Drawings hold the parts you build</span>
-      <span id="base-note">Two areas · one app</span>
+  </section>
+
+  <!-- ============ DRAWINGS: the register and the inspector ============ -->
+  <section class="screen" id="screen-sheets">
+    <div class="wrap">
+      <header class="dtop">
+        <button class="brand" data-go="home" aria-label="Datum, home">
+          <span class="mark" id="mark7"></span>
+          <span class="word">Datum</span>
+        </button>
+        <div class="dtop-r">
+          <span id="term-label-3">Fall 2026</span>
+          <button class="theme" data-theme-btn aria-label="Switch between light and dark"><i></i><span>Light</span></button>
+        </div>
+      </header>
+      <div class="phead">
+        <div>
+          <button class="back" data-go="home">&larr; Both sections</button>
+          <h1>Drawings</h1>
+          <div class="meta" id="sheets-meta">no sheets yet</div>
+        </div>
+        <div class="ha">
+          <button class="btn btn-primary" id="draws-new">Trace a drawing</button>
+        </div>
+      </div>
+      <div id="sheets-body"></div>
+      <div class="dfoot">
+        <span>Each sheet keeps its own dimensions, checker result and export</span>
+        <span>Datum</span>
+      </div>
     </div>
   </section>
 
@@ -270,8 +276,6 @@
                 <p class="side-note">Answers come from these only. Nothing outside the notebook is used.</p>
               </aside>
             </div>
-              </div>
-            </div>
           </div>
         </div>
         <aside class="rail" id="rail">
@@ -377,6 +381,6 @@
 </div>
 <div class="toast" id="toast"></div>
 
-<script type="module" src="js/app.js?v=17"></script>
+<script type="module" src="js/app.js?v=18"></script>
 </body>
 </html>
