@@ -1,6 +1,6 @@
 import { createEngine, hasGoogle, warmLocal } from './stt.js';
 import { mountBook, ask, askLecture, renderAsk, contextLines, isoText } from './book.js';
-import { hasKey, getKey, setKey, clearKey, keyTail, streamAnswer, streamGeneral, splitCitation } from './gemini.js';
+import { hasKey, getKey, setKey, clearKey, keyTail, streamAnswer, streamGeneral, splitCitation, checkKey } from './gemini.js';
 import { partSVG } from './geometry.js';
 import { parts, renamePart, removePart } from './parts.js';
 import { mmss } from './text.js';
@@ -1229,7 +1229,9 @@ async function chatAsk(q) {
         ? 'محتاج مفتاح Gemini. حطّه في الخانة اللي فوق في نفس التاب.'
         : (navigator.onLine === false
           ? 'مفيش نت، والشات محتاج نت. باقي الأبلكيشن شغال عادي.'
-          : 'الشات مش عارف يوصل. لو المفتاح غلط، غيّره من الإعدادات.');
+          : (why.indexOf('http-') === 0
+            ? 'جوجل رفضت الطلب (' + why.slice(5) + ')' + ((e && e.detail) ? ' — ' + e.detail : '')
+            : 'الشات مش عارف يوصل (' + why + ').'));
     }
     if (src) src.innerHTML = '<span class="nosrc">' + (why.indexOf('http-') === 0 ? 'Google رفضت المفتاح (' + escapeHtml(why.slice(5)) + ')' : 'من غير رد') + '</span>';
   }
@@ -1288,7 +1290,18 @@ $('#key-form').addEventListener('submit', (e) => {
   setKey(v);
   $('#f-key').value = '';
   paintKeyState();
-  toast('Key saved on this laptop.');
+  toast(keyLooksRight(v) ? 'Key saved on this laptop.' : 'Key saved, but it does not look like a Gemini key. Try "Check the key".');
+});
+const kc = $('#key-check');
+if (kc) kc.addEventListener('click', async () => {
+  const out = $('#key-check-out');
+  if (out) out.textContent = 'بنسأل جوجل…';
+  const r = await checkKey();
+  if (out) {
+    out.textContent = r.ok
+      ? 'المفتاح شغال من اللابتوب ده.'
+      : 'جوجل ردت بـ ' + (r.status > 0 ? r.status : 'خطأ في الاتصال') + (r.message ? ': ' + r.message : '');
+  }
 });
 $('#key-clear').addEventListener('click', () => {
   clearKey();
@@ -1377,9 +1390,18 @@ async function gchatAsk(q) {
     gchatRecord('bot', acc.trim());
   } catch (e) {
     const why = String((e && e.message) || e);
+    const detail = (e && e.detail) ? ' — ' + e.detail : '';
     const msg = why === 'no-key' ? 'محتاج مفتاح Gemini.'
-      : (navigator.onLine === false ? 'مفيش نت، والشات العام محتاج نت.' : 'الشات مش عارف يوصل. لو المفتاح غلط، غيّره من الإعدادات.');
+      : (navigator.onLine === false ? 'مفيش نت، والشات العام محتاج نت.'
+        : (why.indexOf('http-') === 0
+          ? 'جوجل رفضت الطلب (' + why.slice(5) + ')' + detail
+          : 'الشات مش عارف يوصل (' + why + ').'));
     if (body) body.innerHTML = isoText(msg);
+    // The question that failed is not kept, so the history the next try sends
+    // stays a clean back-and-forth instead of two questions in a row.
+    const list = gchatStored();
+    if (list.length && list[list.length - 1].role === 'me') { list.pop(); gchatSave(list); }
+    gchat.history = list.map(m => ({ role: m.role === 'me' ? 'user' : 'model', parts: [{ text: m.text }] })).filter(m => m.parts[0].text);
   }
   if (a) a.classList.remove('streaming');
   gchat.busy = false;
@@ -1411,9 +1433,14 @@ if (gkeyForm) gkeyForm.addEventListener('submit', (e) => {
   if (!v) { toast('الصق المفتاح الأول.'); return; }
   setKey(v); if (f) f.value = '';
   paintKeyState(); paintGChat();
-  toast('المفتاح اتحفظ على اللابتوب ده.');
+  toast(keyLooksRight(v) ? 'المفتاح اتحفظ على اللابتوب ده.' : 'المفتاح اتحفظ، بس شكله مش مفتاح Gemini. جرّب "اختبر المفتاح" في الإعدادات.');
 });
 
+/* A Gemini key is one shape. Saying so when it is pasted saves a whole round of
+   "the chat cannot reach anything" later. */
+function keyLooksRight(v) {
+  return /^AIza[0-9A-Za-z_\-]{30,}$/.test(String(v || '').trim());
+}
 /* The key can be pasted right here in the Ask tab: no trip to another screen. */
 const askKeyForm = $('#ask-key-form');
 if (askKeyForm) askKeyForm.addEventListener('submit', (e) => {
@@ -1424,7 +1451,7 @@ if (askKeyForm) askKeyForm.addEventListener('submit', (e) => {
   setKey(v);
   if (f) f.value = '';
   paintKeyState();
-  toast('المفتاح اتحفظ على اللابتوب ده.');
+  toast(keyLooksRight(v) ? 'المفتاح اتحفظ على اللابتوب ده.' : 'المفتاح اتحفظ، بس شكله مش مفتاح Gemini. جرّب "اختبر المفتاح" في الإعدادات.');
 });
 
 /* ---------- toast ---------- */

@@ -90,7 +90,11 @@ async function stream(key, body, onToken, signal) {
       body: JSON.stringify(body),
       signal
     });
-    if (!res.ok) throw new Error('http-' + res.status);
+    if (!res.ok) {
+      const err = new Error('http-' + res.status);
+      err.detail = await googleSays(res);
+      throw err;
+    }
     const reader = res.body.getReader();
     const dec = new TextDecoder();
     let buf = '';
@@ -127,11 +131,45 @@ async function once({ key, body, signal }) {
     body: JSON.stringify(body),
     signal
   });
-  if (!res.ok) return '';
+  if (!res.ok) {
+    const err = new Error('http-' + res.status);
+    err.detail = await googleSays(res);
+    throw err;
+  }
   const data = await res.json().catch(() => null);
   const parts = data && data.candidates && data.candidates[0] && data.candidates[0].content &&
     data.candidates[0].content.parts || [];
   return parts.map(p => p.text || '').join('');
+}
+
+
+/* What Google itself said, in its own words, so a failure can name the reason
+   instead of saying the chat could not reach anything. */
+async function googleSays(res) {
+  try {
+    const t = await res.text();
+    try {
+      const j = JSON.parse(t);
+      return (j.error && (j.error.message || j.error.status)) || t.slice(0, 160);
+    } catch (e) { return t.slice(0, 160).replace(/\s+/g, ' ').trim(); }
+  } catch (e) { return ''; }
+}
+
+/* A one-tap answer to "does this key work from this laptop?": ask the models
+   list and report exactly what comes back. */
+export async function checkKey() {
+  const key = getKey();
+  if (!key) return { ok: false, status: 0, message: 'no key saved' };
+  const url = 'https://generativelanguage.googleapis.com/v1beta/models?key=' + encodeURIComponent(key);
+  try {
+    const r = await fetch(url, { method: 'GET' });
+    const t = await r.text();
+    let msg = '';
+    try { const j = JSON.parse(t); msg = (j.error && (j.error.message || j.error.status)) || ''; } catch (e) {}
+    return { ok: r.ok, status: r.status, message: msg || (r.ok ? 'the key works' : '') };
+  } catch (e) {
+    return { ok: false, status: -1, message: (e && e.message) || 'no connection' };
+  }
 }
 
 /* The model names the lines it used as [[1,3]]. Take them out of the words the
