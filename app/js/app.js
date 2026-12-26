@@ -1448,7 +1448,8 @@ async function gchatAsk(q, files) {
   const body = a && a.querySelector('.bubble');
   if (a) a.classList.add('streaming');
   let acc = '';
-  const paint = () => { if (body) body.innerHTML = isoText(acc); const log = $('#gchat-log'); if (log) log.scrollTop = log.scrollHeight; };
+  const plain = (t) => String(t || '').replace(/\*\*/g, '').replace(/`/g, '');
+  const paint = () => { if (body) body.innerHTML = isoText(plain(acc)); const log = $('#gchat-log'); if (log) log.scrollTop = log.scrollHeight; };
   const parts = attached.map(f => f.part).filter(Boolean);
   try {
     if (parts.length || !hasKey()) {
@@ -1473,7 +1474,7 @@ async function gchatAsk(q, files) {
     if (body && !acc.trim()) body.innerHTML = isoText('مفيش رد. جرّب تسأل تاني.');
     gchat.history.push({ role: 'user', parts: [{ text: q }] });
     gchat.history.push({ role: 'model', parts: [{ text: acc }] });
-    gchatRecord('bot', acc.trim());
+    gchatRecord('bot', plain(acc).trim());
   } catch (e) {
     const why = String((e && e.message) || e);
     const detail = (e && e.detail) ? ' — ' + e.detail : '';
