@@ -30,7 +30,7 @@
      build what it is, and reloads once when it is not this one. Offline it does
      nothing at all, so the app still works with the connection cut. */
   (function () {
-    var BUILD = '32';
+    var BUILD = '33';
     window.__BUILD = BUILD;
     var SEEN = 'draft.reloadedFor';
     function check() {
@@ -49,9 +49,9 @@
     window.addEventListener('focus', check);
   })();
 </script>
-<link rel="stylesheet" href="css/draft.css?v=32">
-<link rel="stylesheet" href="css/ask.css?v=32">
-<link rel="stylesheet" href="css/shelf.css?v=32">
+<link rel="stylesheet" href="css/draft.css?v=33">
+<link rel="stylesheet" href="css/ask.css?v=33">
+<link rel="stylesheet" href="css/shelf.css?v=33">
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
 <link rel="manifest" href="manifest.json">
@@ -416,7 +416,7 @@
         </div>
         <div class="row2" style="margin-top:10px;align-items:center">
           <button class="btn line" type="button" id="key-check">Check the key</button>
-          <span class="setup-note" id="key-check-out" style="margin:0"></span>
+          <span class="setup-note" id="key-check-out" dir="auto" style="margin:0;display:block;line-height:1.65;max-width:30ch"></span>
         </div>
         <p class="setup-note">Kept in this browser only, on this machine. It is never written into the app, never in the zip, and it goes nowhere except Google.</p>
         <p class="setup-note"><button class="linkish" type="button" data-go="home" id="set-back">Back to the start</button></p>
@@ -531,6 +531,6 @@
   </div>
 </div>
 
-<script type="module" src="js/app.js?v=32"></script>
+<script type="module" src="js/app.js?v=33"></script>
 </body>
 </html>

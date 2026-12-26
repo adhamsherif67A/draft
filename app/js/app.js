@@ -1298,9 +1298,16 @@ if (kc) kc.addEventListener('click', async () => {
   if (out) out.textContent = 'بنسأل جوجل…';
   const r = await checkKey();
   if (out) {
-    out.textContent = r.ok
-      ? 'المفتاح شغال من اللابتوب ده.'
-      : 'جوجل ردت بـ ' + (r.status > 0 ? r.status : 'خطأ في الاتصال') + (r.message ? ': ' + r.message : '');
+    if (r.ok) {
+      out.innerHTML = isoText('المفتاح شغال من اللابتوب ده.');
+    } else {
+      const head = 'جوجل ردت بـ ' + (r.status > 0 ? r.status : 'خطأ في الاتصال');
+      const hint = (r.status === 400 || r.status === 403)
+        ? 'المفتاح نفسه مش مقبول. جرّب مفتاح جديد من AI Studio.'
+        : '';
+      out.innerHTML = isoText(head) + (r.message ? '<br>' + isoText(r.message) : '') +
+        (hint ? '<br>' + isoText(hint) : '');
+    }
   }
 });
 $('#key-clear').addEventListener('click', () => {
