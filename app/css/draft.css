@@ -517,3 +517,10 @@ html[data-theme="dark"] .theme-tgl .dot::after{opacity:0}
 .area.dwg .part .pr:last-child{border-bottom:0}
 .area.dwg .part .pr .k{font-size:7.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);width:46px;flex:0 0 46px}
 .area.dwg .part .pr .t{font-size:10px;letter-spacing:.04em;color:var(--ink)}
+
+/* the notebook has to fit the frame it is in: pages, and the contents rail, at 1350 and 1280 */
+@media (max-width:1400px){
+  .book-wrap{padding-left:clamp(20px,3vw,44px);padding-right:clamp(20px,3vw,44px)}
+  .rail{width:240px;flex:0 0 240px}
+}
+.rail .model-state{padding:12px 18px 16px;margin-top:0;border-top:1px solid var(--rule-soft)}
