@@ -132,7 +132,7 @@ export function contextLines(q, k = 8) {
   const hits = search(idx, q, k).filter(h => h.s > 0.1).map(h => segs[h.i]);
   const out = [];
   const seen = new Set();
-  for (const l of segs.slice(0, 3).concat(hits)) {
+  for (const l of hits.concat(segs.slice(0, 3))) {
     const t = l.text.trim();
     if (seen.has(t)) continue;
     seen.add(t);

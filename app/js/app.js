@@ -1,5 +1,5 @@
 import { createEngine, hasGoogle, warmLocal } from './stt.js';
-import { mountBook, ask, askLecture, renderAsk, contextLines } from './book.js';
+import { mountBook, ask, askLecture, renderAsk, contextLines, isoText } from './book.js';
 import { hasKey, getKey, setKey, clearKey, keyTail, streamAnswer, splitCitation } from './gemini.js';
 import { partSVG } from './geometry.js';
 import { parts, renamePart, removePart } from './parts.js';
@@ -1131,9 +1131,9 @@ function chatBubble(role) {
   const el = document.createElement('div');
   el.className = 'msg ' + role;
   if (role === 'me') {
-    el.innerHTML = '<div class="who">إنت</div><div class="bubble"></div>';
+    el.innerHTML = '<div class="who">إنت</div><div class="bubble" dir="auto"></div>';
   } else {
-    el.innerHTML = '<div class="who">المحاضرة</div><div class="bubble"></div><div class="src"></div>';
+    el.innerHTML = '<div class="who">المحاضرة</div><div class="bubble" dir="auto"></div><div class="src"></div>';
   }
   log.appendChild(el);
   log.scrollTop = log.scrollHeight;
@@ -1148,7 +1148,9 @@ function chatSource(box, lec, line) {
   const b = document.createElement('button');
   b.type = 'button';
   b.className = 'srcline';
-  b.innerHTML = '<span class="chip">REC ' + escapeHtml(line.at || '') + '</span><span class="t">افتح الدفتر على السطر</span>';
+  b.setAttribute('dir', 'rtl');
+  b.innerHTML = '<span class="chip" dir="ltr">REC ' + escapeHtml(line.at || '') + '</span>' +
+    '<span class="t" dir="rtl">افتح الدفتر على السطر</span>';
   b.addEventListener('click', () => { nav('book', { lec: lec.id }); showLineInBook(lec, line.text); });
   box.appendChild(b);
 }
@@ -1176,9 +1178,9 @@ async function chatAsk(q) {
   if (!hasKey()) {
     const entry = askLecture(q);
     const lines = (entry && entry.lines) || [];
-    if (body) body.textContent = entry && entry.none
-      ? 'المحاضرة مش بتتكلم عن ده.'
-      : lines.map(l => l.text.trim()).join(' ');
+    if (body) body.innerHTML = entry && entry.none
+      ? isoText('المحاضرة مش بتتكلم عن ده.')
+      : isoText(lines.map(l => l.text.trim()).join(' '));
     chat.history.push({ role: 'model', parts: [{ text: body ? body.textContent : '' }] });
     if (lines[0]) chatSource(src, lec, { text: lines[0].text.trim(), at: lines[0].src || mmss(lines[0].t0) });
     finish();
@@ -1187,14 +1189,14 @@ async function chatAsk(q) {
 
   const lines = contextLines(q, 8);
   if (!lines.length) {
-    if (body) body.textContent = 'المحاضرة مش بتتكلم عن ده.';
+    if (body) body.innerHTML = isoText('المحاضرة مش بتتكلم عن ده.');
     finish();
     return;
   }
   let acc = '';
   const paint = () => {
     if (!body) return;
-    body.textContent = acc.replace(/\[\[[\d,\s]+\]\]/g, '').trim();
+    body.innerHTML = isoText(acc.replace(/\[\[[\d,\s]+\]\]/g, '').trim());
     const log = $('#chat-log'); if (log) log.scrollTop = log.scrollHeight;
   };
   try {
@@ -1205,7 +1207,7 @@ async function chatAsk(q) {
       onToken: (t) => { acc += t; paint(); }
     });
     const { text, used } = splitCitation(acc);
-    if (body) body.textContent = text || 'مفيش رد. جرّب تسأل تاني.';
+    if (body) body.innerHTML = isoText(text || 'مفيش رد. جرّب تسأل تاني.');
     chat.history.push({ role: 'model', parts: [{ text: text }] });
     const line = used.length ? lines[used[0] - 1] : lines[0];
     if (line && !/المحاضرة مش بتتكلم عن ده/.test(text)) chatSource(src, lec, line);
