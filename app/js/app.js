@@ -1,5 +1,6 @@
 import { createEngine, hasGoogle, warmLocal } from './stt.js';
-import { mountBook, ask, askLecture, renderAsk } from './book.js';
+import { mountBook, ask, askLecture, renderAsk, contextLines } from './book.js';
+import { hasKey, getKey, setKey, clearKey, keyTail, streamAnswer, splitCitation } from './gemini.js';
 import { partSVG } from './geometry.js';
 import { parts, renamePart, removePart } from './parts.js';
 import { mmss } from './text.js';
@@ -71,6 +72,7 @@ function show(id) {
   if (id === 'home') paintDoors();
   if (id === 'lec') paintLec();
   if (id === 'sheets') paintSheets();
+  if (id === 'set') paintKeyState();
   window.scrollTo(0, 0);
   if (id === 'draw' && !drawReady) {
     drawReady = true;
@@ -444,16 +446,22 @@ function openSource() {
   const line = a && (a.lines || [])[0];
   nav('book', { lec: lec.id });
   closeAnswer({ history: false });
-  // the notebook opens at its spread, not on the cover: the line is inside it
+  if (line) showLineInBook(lec, line.t);
+}
+
+/* One way in: the notebook opens at its spread, on the page that holds the line,
+   with that line marked. The answer sheet and the chat both come through here. */
+function showLineInBook(lec, text) {
   const closed = $('#book-closed'), spread = $('#book-open');
   if (closed) closed.style.display = 'none';
   if (spread) spread.style.display = 'flex';
-  if (!line) return;
+  if (!text) return false;
   switchTab('expl');
-  if (markLine($('#expl-body'), line.t)) return;
+  if (markLine($('#expl-body'), text)) return true;
   switchTab('prob');
-  if (markLine($('#prob-body'), line.t)) return;
+  if (markLine($('#prob-body'), text)) return true;
   toast('The notebook is open. That line is not on this page.');
+  return false;
 }
 
 $('#as-open') && $('#as-open').addEventListener('click', openSource);
@@ -710,6 +718,7 @@ function fmtShort(d) {
   return isNaN(dt) ? d : dt.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
 }
 paintHome();
+paintKeynote();
 
 /* ---------- setup ---------- */
 const today = () => {
@@ -1062,6 +1071,7 @@ function openBook(lec, opts) {
   if (!opts || opts.history !== false) { nav('book', { lec: lec.id }); return; }
   window.__curLec = lec;
   mountBook(lec);
+  chatReset(lec);
   renderSources(lec);
   $('#book-closed').style.display = 'flex';
   $('#book-open').style.display = 'none';
@@ -1082,7 +1092,7 @@ function switchTab(which) {
   $$('#mtabs button, #rail button').forEach(b => b.classList.toggle('on', b.dataset.tab === which));
   const isAsk = which === 'ask';
   const narrow = window.matchMedia('(max-width: 820px)').matches;
-  $('#page-ask').style.display = isAsk ? 'block' : 'none';
+  $('#page-ask').style.display = isAsk ? 'grid' : 'none';
   if (isAsk) {
     $('#page-expl').classList.add('hide-sm');
     $('#page-prob').classList.add('hide-sm');
@@ -1094,55 +1104,168 @@ function switchTab(which) {
 }
 $$('#mtabs button, #rail button').forEach(b => b.addEventListener('click', () => switchTab(b.dataset.tab)));
 
+
+/* ---------- the chat: answers from this lecture, with the line they came from ---------- */
+const chat = { lec: null, history: [], busy: false, lastLine: null };
+
+function chatReset(lec) {
+  chat.lec = lec || null;
+  chat.history = [];
+  chat.busy = false;
+  chat.lastLine = null;
+  const log = $('#chat-log');
+  if (log) log.innerHTML = '';
+  const empty = $('#chat-empty');
+  if (empty) empty.style.display = '';
+  paintKeynote();
+}
+
+function paintKeynote() {
+  const n = $('#ask-keynote');
+  if (n) n.hidden = hasKey();
+}
+
+function chatBubble(role) {
+  const log = $('#chat-log');
+  if (!log) return null;
+  const el = document.createElement('div');
+  el.className = 'msg ' + role;
+  if (role === 'me') {
+    el.innerHTML = '<div class="who">إنت</div><div class="bubble"></div>';
+  } else {
+    el.innerHTML = '<div class="who">المحاضرة</div><div class="bubble"></div><div class="src"></div>';
+  }
+  log.appendChild(el);
+  log.scrollTop = log.scrollHeight;
+  return el;
+}
+
+function chatSource(box, lec, line) {
+  if (!box) return;
+  if (!line) { box.innerHTML = ''; return; }
+  chat.lastLine = line;
+  box.innerHTML = '';
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'srcline';
+  b.innerHTML = '<span class="chip">REC ' + escapeHtml(line.at || '') + '</span><span class="t">افتح الدفتر على السطر</span>';
+  b.addEventListener('click', () => { nav('book', { lec: lec.id }); showLineInBook(lec, line.text); });
+  box.appendChild(b);
+}
+
+async function chatAsk(q) {
+  const lec = chat.lec || window.__curLec || lastLecture();
+  if (!lec || !q || chat.busy) return;
+  chat.busy = true;
+  const empty = $('#chat-empty'); if (empty) empty.style.display = 'none';
+  const btn = $('#ask-form button'); if (btn) btn.disabled = true;
+  const input = $('#ask-input'); if (input) input.value = '';
+
+  const me = chatBubble('me');
+  if (me) me.querySelector('.bubble').textContent = q;
+  chat.history.push({ role: 'user', parts: [{ text: q }] });
+
+  const a = chatBubble('bot');
+  const body = a && a.querySelector('.bubble');
+  const src = a && a.querySelector('.src');
+  a && a.classList.add('streaming');
+
+  const finish = () => { chat.busy = false; if (btn) btn.disabled = false; a && a.classList.remove('streaming'); };
+
+  // No key: the lecture's own lines, said plainly.
+  if (!hasKey()) {
+    const entry = askLecture(q);
+    const lines = (entry && entry.lines) || [];
+    if (body) body.textContent = entry && entry.none
+      ? 'المحاضرة مش بتتكلم عن ده.'
+      : lines.map(l => l.text.trim()).join(' ');
+    chat.history.push({ role: 'model', parts: [{ text: body ? body.textContent : '' }] });
+    if (lines[0]) chatSource(src, lec, { text: lines[0].text.trim(), at: lines[0].src || mmss(lines[0].t0) });
+    finish();
+    return;
+  }
+
+  const lines = contextLines(q, 8);
+  if (!lines.length) {
+    if (body) body.textContent = 'المحاضرة مش بتتكلم عن ده.';
+    finish();
+    return;
+  }
+  let acc = '';
+  const paint = () => {
+    if (!body) return;
+    body.textContent = acc.replace(/\[\[[\d,\s]+\]\]/g, '').trim();
+    const log = $('#chat-log'); if (log) log.scrollTop = log.scrollHeight;
+  };
+  try {
+    await streamAnswer({
+      lec, lines,
+      history: chat.history.slice(0, -1),
+      question: q,
+      onToken: (t) => { acc += t; paint(); }
+    });
+    const { text, used } = splitCitation(acc);
+    if (body) body.textContent = text || 'مفيش رد. جرّب تسأل تاني.';
+    chat.history.push({ role: 'model', parts: [{ text: text }] });
+    const line = used.length ? lines[used[0] - 1] : lines[0];
+    if (line && !/المحاضرة مش بتتكلم عن ده/.test(text)) chatSource(src, lec, line);
+    else if (src) src.innerHTML = '<span class="nosrc">الإجابة من المحاضرة نفسها</span>';
+  } catch (e) {
+    const why = String((e && e.message) || e);
+    if (body) {
+      body.textContent = why === 'no-key'
+        ? 'محتاج مفتاح Gemini. افتح الإعدادات وحطه مرة واحدة.'
+        : (navigator.onLine === false
+          ? 'مفيش نت، والشات محتاج نت. باقي الأبلكيشن شغال عادي.'
+          : 'الشات مش عارف يوصل. لو المفتاح غلط، غيّره من الإعدادات.');
+    }
+    if (src) src.innerHTML = '<span class="nosrc">' + (why.indexOf('http-') === 0 ? 'Google رفضت المفتاح (' + escapeHtml(why.slice(5)) + ')' : 'من غير رد') + '</span>';
+  }
+  finish();
+}
+
 $('#ask-form').addEventListener('submit', (e) => {
   e.preventDefault();
   const q = $('#ask-input').value.trim();
-  if (!q) return;
-  $('#ask-input').value = '';
-  $('#page-ask').classList.add('asked');
-  const rest = $('#ask-rest'); if (rest) rest.style.display = 'none';
-  runAsk(q);
-});
-$('#ask-suggest').addEventListener('click', (e) => {
-  const b = e.target.closest('button'); if (!b) return;
-  $('#page-ask').classList.add('asked');
-  const rest = $('#ask-rest'); if (rest) rest.style.display = 'none';
-  runAsk(b.textContent);
+  if (q) chatAsk(q);
 });
 
-async function runAsk(q) {
-  const btn = $('#ask-form button');
-  if (btn) btn.disabled = true;
-  const pending = renderAsk({ q, pending: 'Reading the lecture…' });
-  let shown = false;
-  const onPct = (pct) => {
-    if (!pending) return;
-    if (!shown) { pending.querySelector('.t').textContent = 'Downloading the on-device model once (about 180 MB). It stays on this device and works offline after.'; shown = true; }
-    pending.querySelector('.t').textContent = 'Downloading the on-device model once — ' + pct + '%. It stays on this device and works offline after.';
-  };
-  let entry = null;
-  try {
-    entry = await ask(q, onPct);
-  } catch (e) {
-    entry = { q, none: true, failed: true, why: (e && e.message) || String(e) };
+$('#chat-quick').addEventListener('click', (e) => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  let q = b.dataset.q || b.textContent.trim();
+  if (b.dataset.q === 'فسّر الجزء ده') {
+    const line = chat.lastLine || (contextLines('', 1)[0] || null);
+    if (line) q = 'فسّر السطر ده من المحاضرة: «' + line.text + '»';
   }
-  if (pending) pending.remove();
-  window.__lastEntry = entry;
-  logAsk(q, entry);
-  if (btn) btn.disabled = false;
-  try {
-    const { llmStatus } = await import('./llm.js');
-    const st = $('#model-state');
-    const ready = llmStatus().state === 'ready';
-    if (st) {
-      st.classList.toggle('on', ready);
-      const lab = st.querySelector('span');
-      if (lab) lab.textContent = 'on-device model · ' + (ready ? 'on' : 'off');
-    }
-  } catch (e) {}
-  if (entry) renderAsk({ ...entry, skipQ: true });
-  else renderAsk({ q, none: true, skipQ: true });
+  chatAsk(q);
+});
+
+/* ---------- settings: the key ---------- */
+function paintKeyState() {
+  const el = $('#key-state');
+  if (!el) return;
+  const k = getKey();
+  el.textContent = k
+    ? 'Key saved, ending ' + keyTail() + '. Stored in this browser on this laptop.'
+    : 'No key saved. The chat answers from the lecture\u2019s own lines until one is.';
+  paintKeynote();
 }
+$('#key-form').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const v = ($('#f-key').value || '').trim();
+  if (!v) { toast('Paste a key first.'); return; }
+  setKey(v);
+  $('#f-key').value = '';
+  paintKeyState();
+  toast('Key saved on this laptop.');
+});
+$('#key-clear').addEventListener('click', () => {
+  clearKey();
+  paintKeyState();
+  toast('Key removed.');
+});
+$('#ask-gokey').addEventListener('click', () => nav('set'));
 
 /* ---------- toast ---------- */
 function toast(msg) {

@@ -74,8 +74,9 @@ export function mountBook(lec) {
     'اهم حاجة اتقالت ايه؟',
     ...kw.slice(0, 2).map(k => 'قال ايه عن «' + esc(k) + '»؟')
   ];
-  $('#ask-suggest').innerHTML = chips.map(q => `<button type="button">${q}</button>`).join('');
-  $('#ask-log').innerHTML = '';
+  // the ask tab is a chat now; these two only exist if the old markup does
+  const sug = $('#ask-suggest'); if (sug) sug.innerHTML = chips.map(q => `<button type="button">${q}</button>`).join('');
+  const oldLog = $('#ask-log'); if (oldLog) oldLog.innerHTML = '';
   return { lec, segs };
 }
 
@@ -121,6 +122,24 @@ export function askLecture(q) {
   }
   const top = hits.filter(h => h.s >= hits[0].s * 0.45).slice(0, 2).map(h => segs[h.i]);
   return { q, lines: top };
+}
+
+/* The lines the chat is allowed to use: the ones closest to the question, plus
+   the opening of the lecture so a summary has something to work with. */
+export function contextLines(q, k = 8) {
+  if (!idx) return [];
+  const segs = current.segments.filter(s => s.text && s.text.trim().length > 1);
+  const hits = search(idx, q, k).filter(h => h.s > 0.1).map(h => segs[h.i]);
+  const out = [];
+  const seen = new Set();
+  for (const l of segs.slice(0, 3).concat(hits)) {
+    const t = l.text.trim();
+    if (seen.has(t)) continue;
+    seen.add(t);
+    out.push({ text: t, at: l.src || mmss(l.t0) });
+    if (out.length >= k) break;
+  }
+  return out;
 }
 
 export async function ask(q, onPct) {

@@ -262,16 +262,26 @@
               <div class="body" id="prob-body"></div>
               <div class="pgnum" id="pg-right">43</div>
             </div>
-            <div class="page right hide-sm" id="page-ask" style="display:none;grid-column:1 / -1">
+            <div class="page right hide-sm" id="page-ask" style="grid-column:1 / -1">
               <div class="run"><span>Ask</span><span id="run-ask">Chapter three</span></div>
               <div class="chap">Chapter three</div>
               <h3>Ask this lecture</h3>
-              <p class="ask-lede">الإجابة من كلام المحاضرة نفسها — مش من بره. اسأل أي حاجة.</p>
+              <p class="ask-lede">اسأل بالمصري عادي. الرد بييجي من كلام المحاضرة بس، وتحت كل رد السطر اللي جاوب منه.</p>
               <div class="ask">
-                <div class="ask-log" id="ask-log"></div>
-                <div class="ask-empty" id="ask-empty">
+                <div class="keynote" id="ask-keynote" hidden>
+                  <div class="kt">محتاج مفتاح Gemini عشان الشات يرد</div>
+                  <p>من غير مفتاح، الردود بتيجي من سطور المحاضرة نفسها بس. حط المفتاح مرة واحدة وهيفضل محفوظ على اللابتوب ده.</p>
+                  <button class="btn btn-sm" type="button" id="ask-gokey">افتح الإعدادات</button>
+                </div>
+                <div class="chat-log" id="chat-log"></div>
+                <div class="chat-empty" id="chat-empty">
                   <div class="ask-hint">جرّب واحد من دول</div>
-                  <div class="ask-examples" id="ask-suggest"></div>
+                  <div class="chat-quick" id="chat-quick">
+                    <button type="button" data-q="لخّص المحاضرة في سبع نقط">لخّص المحاضرة</button>
+                    <button type="button" data-q="اعملي امتحان من المحاضرة: خمس أسئلة قصيرة وإجاباتها">اعملي امتحان</button>
+                    <button type="button" data-q="فسّر الجزء ده">فسّر الجزء ده</button>
+                    <button type="button" data-q="إيه المصطلحات الجديدة اللي في المحاضرة؟">إيه المصطلحات الجديدة</button>
+                  </div>
                 </div>
                 <form class="ask-form" id="ask-form">
                   <input id="ask-input" dir="auto" placeholder="اسأل أي حاجة عن المحاضرة" autocomplete="off">
@@ -299,6 +309,36 @@
           <div class="model-state" id="model-state" title="the on-device model"><i></i><span>on-device model · off</span></div>
         </aside>
       </div>
+    </div>
+  </section>
+
+
+  <!-- ============ SETTINGS ============ -->
+  <section class="screen" id="screen-set">
+    <header class="hdr">
+      <button class="brand" data-go="home"><span class="mark" id="mark8"></span><span class="word">Datum</span></button>
+      <div class="right"><span class="label">Settings</span>
+        <button class="theme-tgl" data-theme-btn><span class="dot"></span><span>Theme</span></button>
+      </div>
+    </header>
+    <div class="hrule"></div>
+    <div class="setup">
+      <form class="setup-card" id="key-form" autocomplete="off">
+        <div class="label terra">Chat</div>
+        <h2>The key for the chat</h2>
+        <p class="sub">The chat answers from the lecture. It needs a Gemini key once; after that it is remembered on this laptop.</p>
+        <div class="field">
+          <label for="f-key">Gemini API key</label>
+          <input id="f-key" type="password" spellcheck="false" autocomplete="off" placeholder="AIza...">
+        </div>
+        <p class="setup-note" id="key-state">No key saved.</p>
+        <div class="row2" style="margin-top:6px">
+          <button class="btn" type="submit">Save the key</button>
+          <button class="btn line" type="button" id="key-clear">Remove the key</button>
+        </div>
+        <p class="setup-note">Kept in this browser only, on this machine. It is never written into the app, never in the zip, and it goes nowhere except Google.</p>
+        <p class="setup-note"><button class="linkish" type="button" data-go="book">Back to the lecture</button></p>
+      </form>
     </div>
   </section>
 
@@ -409,6 +449,6 @@
   </div>
 </div>
 
-<script type="module" src="js/app.js?v=25"></script>
+<script type="module" src="js/app.js?v=26"></script>
 </body>
 </html>
