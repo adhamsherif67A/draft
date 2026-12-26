@@ -1229,9 +1229,11 @@ async function chatAsk(q) {
         ? 'محتاج مفتاح Gemini. حطّه في الخانة اللي فوق في نفس التاب.'
         : (navigator.onLine === false
           ? 'مفيش نت، والشات محتاج نت. باقي الأبلكيشن شغال عادي.'
-          : (why.indexOf('http-') === 0
-            ? 'جوجل رفضت الطلب (' + why.slice(5) + ')' + ((e && e.detail) ? ' — ' + e.detail : '')
-            : 'الشات مش عارف يوصل (' + why + ').'));
+          : why === 'all-models'
+            ? 'جوجل مش بترد دلوقتي: كل الموديلات اللي جرّبناها رفضت. جرّب تاني بعد شوية.'
+            : (why.indexOf('http-') === 0
+              ? 'جوجل رفضت الطلب (' + why.slice(5) + ')' + ((e && e.detail) ? ' — ' + e.detail : '')
+              : 'الشات مش عارف يوصل (' + why + ').'));
     }
     if (src) src.innerHTML = '<span class="nosrc">' + (why.indexOf('http-') === 0 ? 'Google رفضت المفتاح (' + escapeHtml(why.slice(5)) + ')' : 'من غير رد') + '</span>';
   }
@@ -1299,12 +1301,13 @@ if (kc) kc.addEventListener('click', async () => {
   const r = await checkKey();
   if (out) {
     if (r.ok) {
-      out.innerHTML = isoText('المفتاح شغال من اللابتوب ده.');
+      out.innerHTML = isoText('المفتاح شغال من اللابتوب ده، والموديل ' + r.model + ' بيرد.');
     } else {
-      const head = 'جوجل ردت بـ ' + (r.status > 0 ? r.status : 'خطأ في الاتصال');
-      const hint = (r.status === 400 || r.status === 403)
+      const head = 'جوجل ردت بـ ' + (r.status > 0 ? r.status : 'خطأ في الاتصال') +
+        (r.model ? ' على ' + r.model : '');
+      const hint = (r.status === 400 || r.status === 401 || r.status === 403)
         ? 'المفتاح نفسه مش مقبول. جرّب مفتاح جديد من AI Studio.'
-        : '';
+        : 'دي مش مشكلة مفتاح: الموديلات مش متاحة دلوقتي. جرّب تاني بعد شوية.';
       out.innerHTML = isoText(head) + (r.message ? '<br>' + isoText(r.message) : '') +
         (hint ? '<br>' + isoText(hint) : '');
     }
@@ -1400,9 +1403,11 @@ async function gchatAsk(q) {
     const detail = (e && e.detail) ? ' — ' + e.detail : '';
     const msg = why === 'no-key' ? 'محتاج مفتاح Gemini.'
       : (navigator.onLine === false ? 'مفيش نت، والشات العام محتاج نت.'
-        : (why.indexOf('http-') === 0
-          ? 'جوجل رفضت الطلب (' + why.slice(5) + ')' + detail
-          : 'الشات مش عارف يوصل (' + why + ').'));
+        : why === 'all-models'
+          ? 'جوجل مش بترد دلوقتي: كل الموديلات اللي جرّبناها رفضت. جرّب تاني بعد شوية.' + (detail ? ' (' + (e && e.detail ? e.detail : '') + ')' : '')
+          : (why.indexOf('http-') === 0
+            ? 'جوجل رفضت الطلب (' + why.slice(5) + ')' + detail
+            : 'الشات مش عارف يوصل (' + why + ').'));
     if (body) body.innerHTML = isoText(msg);
     // The question that failed is not kept, so the history the next try sends
     // stays a clean back-and-forth instead of two questions in a row.
