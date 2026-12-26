@@ -1205,11 +1205,10 @@ async function chatAsk(q) {
           const cut = splitCitation(r.text);
           if (body) body.innerHTML = isoText(cut.text);
           chat.history.push({ role: 'model', parts: [{ text: cut.text }] });
-          const line = cut.used.length ? near[cut.used[0] - 1] : near[0];
-          // A chip with no real time on it is worse than no chip: say the answer
-          // came from the lecture instead of printing 00:00.
-          const at = line && (line.src || (line.t0 ? mmss(line.t0) : ''));
-          if (line && at) chatSource(src, lec, { text: line.text.trim(), at });
+          const numbers = (r.used && r.used.length) ? r.used : cut.used;
+          const cited = numbers.length ? near[numbers[0] - 1] : null;
+          const line = cited || bestLine(near, cut.text);
+          if (line && line.at) chatSource(src, lec, { text: line.text.trim(), at: line.at });
           else if (src) src.innerHTML = '<span class="nosrc">الإجابة من المحاضرة نفسها</span>';
           finish();
           return;
@@ -1222,7 +1221,8 @@ async function chatAsk(q) {
       ? isoText('المحاضرة مش بتتكلم عن ده.')
       : isoText(lines.map(l => l.text.trim()).join(' '));
     chat.history.push({ role: 'model', parts: [{ text: body ? body.textContent : '' }] });
-    if (lines[0]) chatSource(src, lec, { text: lines[0].text.trim(), at: lines[0].src || mmss(lines[0].t0) });
+    const firstLine = lines[0] && (lines[0].at || lines[0].src || (lines[0].t0 != null ? mmss(lines[0].t0) : ''));
+    if (lines[0] && firstLine) chatSource(src, lec, { text: lines[0].text.trim(), at: firstLine });
     finish();
     return;
   }
@@ -1249,8 +1249,8 @@ async function chatAsk(q) {
     const { text, used } = splitCitation(acc);
     if (body) body.innerHTML = isoText(text || 'مفيش رد. جرّب تسأل تاني.');
     chat.history.push({ role: 'model', parts: [{ text: text }] });
-    const line = used.length ? lines[used[0] - 1] : lines[0];
-    if (line && !/المحاضرة مش بتتكلم عن ده/.test(text)) chatSource(src, lec, line);
+    const line = used.length ? lines[used[0] - 1] : bestLine(lines, text);
+    if (line && line.at && !/المحاضرة مش بتتكلم عن ده/.test(text)) chatSource(src, lec, line);
     else if (src) src.innerHTML = '<span class="nosrc">الإجابة من المحاضرة نفسها</span>';
   } catch (e) {
     const why = String((e && e.message) || e);
@@ -1377,6 +1377,21 @@ function generalSystemPrompt() {
     'لو السؤال عن محتوى محاضرة معيّنة، قول له إن ده مكانه تاب المحاضرة نفسه، وجاوب على قد اللي تعرفه بشكل عام بس.',
     'لو في صور أو ملفات مرفقة، اتكلم عن اللي فيها بالظبط.'
   ].join('\n');
+}
+
+/* The lines from contextLines() carry their time as `at`, not as src/t0. Pick
+   the one the answer leans on, and never invent a time that is not there. */
+function bestLine(lines, text) {
+  const words = new Set((String(text || '').toLowerCase().match(/[\p{L}\p{N}]+/gu) || []));
+  const scored = (lines || []).map((l, i) => {
+    const lw = (String(l.text || '').toLowerCase().match(/[\p{L}\p{N}]+/gu) || []);
+    let hits = 0;
+    lw.forEach(w => { if (words.has(w)) hits += 1; });
+    return { l, i, hits };
+  }).sort((a, b) => b.hits - a.hits || a.i - b.i);
+  if (!scored.length) return null;
+  const withTime = scored.find(x => x.l.at && x.l.at !== '00:00');
+  return (withTime || scored[0]).l;
 }
 
 /* ---------- the general chat: anything, and never dressed up as the lecture ---------- */
