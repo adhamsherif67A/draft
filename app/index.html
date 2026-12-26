@@ -30,7 +30,7 @@
      build what it is, and reloads once when it is not this one. Offline it does
      nothing at all, so the app still works with the connection cut. */
   (function () {
-    var BUILD = '34';
+    var BUILD = '35';
     window.__BUILD = BUILD;
     var SEEN = 'draft.reloadedFor';
     function check() {
@@ -49,9 +49,9 @@
     window.addEventListener('focus', check);
   })();
 </script>
-<link rel="stylesheet" href="css/draft.css?v=34">
-<link rel="stylesheet" href="css/ask.css?v=34">
-<link rel="stylesheet" href="css/shelf.css?v=34">
+<link rel="stylesheet" href="css/draft.css?v=35">
+<link rel="stylesheet" href="css/ask.css?v=35">
+<link rel="stylesheet" href="css/shelf.css?v=35">
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
 <link rel="manifest" href="manifest.json">
@@ -71,7 +71,6 @@
           <span class="net" id="net"></span>
           <span id="term-label">Fall 2026</span>
           <button class="theme plain" data-go="chat" type="button">Chat</button>
-          <button class="theme plain" data-go="set" type="button" aria-label="Settings">Settings</button>
           <button class="theme" data-theme-btn aria-label="Switch between light and dark"><i></i><span>Light</span></button>
         </div>
       </header>
@@ -104,7 +103,6 @@
         </button>
         <div class="dtop-r">
           <span id="term-label-2">Fall 2026</span>
-          <button class="theme plain" data-go="set" type="button" aria-label="Settings">Settings</button>
           <button class="theme" data-theme-btn aria-label="Switch between light and dark"><i></i><span>Light</span></button>
         </div>
       </header>
@@ -140,7 +138,6 @@
         </button>
         <div class="dtop-r">
           <span id="term-label-3">Fall 2026</span>
-          <button class="theme plain" data-go="set" type="button" aria-label="Settings">Settings</button>
           <button class="theme" data-theme-btn aria-label="Switch between light and dark"><i></i><span>Light</span></button>
         </div>
       </header>
@@ -236,7 +233,6 @@
     <header class="hdr">
       <button class="brand" data-go="home"><span class="mark" id="mark4"></span><span class="word">Datum</span></button>
       <div class="right">
-        <button class="theme-tgl" data-go="set" type="button" aria-label="Settings"><span>Settings</span></button>
         <button class="theme-tgl" data-theme-btn><span class="dot"></span><span>Theme</span></button>
         <span class="label" id="book-hdr-label"></span>
       </div>
@@ -353,7 +349,6 @@
     <header class="hdr">
       <button class="brand" data-go="home"><span class="mark" id="mark9"></span><span class="word">Datum</span></button>
       <div class="right">
-        <button class="theme-tgl" data-go="set" type="button" aria-label="Settings"><span>Settings</span></button>
         <button class="theme-tgl" data-theme-btn><span class="dot"></span><span>Theme</span></button>
       </div>
     </header>
@@ -383,7 +378,15 @@
         </form>
         <p class="key-note">بيتبعت لجوجل بس. مش بيتكتب جوه الأبلكيشن، ومش بيتحفظ في الملف المضغوط.</p>
       </div>
+      <div class="attach-strip" id="gask-attach-strip" hidden></div>
       <form class="ask-form" id="gask-form" autocomplete="off">
+        <button class="attach" type="button" id="gask-attach" aria-label="Attach a photo or a file">
+          <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round">
+            <path d="M8.5 12.5l5.7-5.7a3.2 3.2 0 0 1 4.5 4.5l-7.4 7.4a4.6 4.6 0 0 1-6.5-6.5l7-7"/>
+          </svg>
+        </button>
+        <input id="gask-file" type="file" multiple hidden
+               accept="image/jpeg,image/png,image/webp,application/pdf,.txt,.md,.markdown,.csv,.tsv,.json,.yml,.yaml,.xml,.html,.css,.js,.mjs,.ts,.tsx,.jsx,.py,.c,.h,.cpp,.hpp,.cc,.java,.kt,.rs,.go,.rb,.php,.sh,.bat,.ps1,.sql,.ino,.m,.swift,.toml,.ini,.cfg,.log,.tex">
         <input id="gask-input" dir="auto" placeholder="اكتب أي حاجة" autocomplete="off">
         <button type="submit">ابعت</button>
       </form>
@@ -531,6 +534,6 @@
   </div>
 </div>
 
-<script type="module" src="js/app.js?v=34"></script>
+<script type="module" src="js/app.js?v=35"></script>
 </body>
 </html>

@@ -1,6 +1,8 @@
 import { createEngine, hasGoogle, warmLocal } from './stt.js';
 import { mountBook, ask, askLecture, renderAsk, contextLines, isoText } from './book.js';
-import { hasKey, getKey, setKey, clearKey, keyTail, streamAnswer, streamGeneral, splitCitation, checkKey } from './gemini.js';
+import { hasKey, getKey, setKey, clearKey, keyTail, streamAnswer, streamGeneral, splitCitation, checkKey, systemPrompt } from './gemini.js';
+import { askProxy, LIMITS } from './proxy.js';
+import { prepare, fileKind } from './attach.js';
 import { partSVG } from './geometry.js';
 import { parts, renamePart, removePart } from './parts.js';
 import { mmss } from './text.js';
@@ -1132,7 +1134,9 @@ function chatReset(lec) {
 
 function paintKeynote() {
   const n = $('#ask-keynote');
-  if (n) n.hidden = hasKey();
+  // The key is our own fallback, not something a visitor is asked for: it only
+  // appears when the page is opened with #key.
+  if (n) n.hidden = !(location.hash === '#key' && !hasKey());
 }
 
 function chatBubble(role) {
@@ -1184,8 +1188,30 @@ async function chatAsk(q) {
 
   const finish = () => { chat.busy = false; if (btn) btn.disabled = false; a && a.classList.remove('streaming'); };
 
-  // No key: the lecture's own lines, said plainly.
+  // No key: ask the proxy the same lecture-only question, so a visitor gets a
+  // written answer. If the proxy is not there, fall back to the lecture's own
+  // lines, which is what keeps this tab working with the connection cut.
   if (!hasKey()) {
+    const near = contextLines(q, 8);
+    if (near.length) {
+      try {
+        const r = await askProxy({
+          system: systemPrompt(lec, near),
+          question: q,
+          temperature: 0.2,
+          maxOutputTokens: 700
+        });
+        if (r && r.ok && r.text) {
+          const cut = splitCitation(r.text);
+          if (body) body.innerHTML = isoText(cut.text);
+          chat.history.push({ role: 'model', parts: [{ text: cut.text }] });
+          const line = cut.used.length ? near[cut.used[0] - 1] : near[0];
+          if (line) chatSource(src, lec, { text: line.text.trim(), at: line.src || mmss(line.t0) });
+          finish();
+          return;
+        }
+      } catch (e) { /* the lecture's own lines still work */ }
+    }
     const entry = askLecture(q);
     const lines = (entry && entry.lines) || [];
     if (body) body.innerHTML = entry && entry.none
@@ -1318,6 +1344,10 @@ $('#key-clear').addEventListener('click', () => {
   paintKeyState();
   toast('Key removed.');
 });
+/* The key screen is not part of the app a visitor sees. It stays for our own
+   testing, behind #key, and the per-browser key path keeps working from there. */
+if (location.hash === '#key') setTimeout(() => nav('set'), 0);
+
 /* A key can also arrive in the link itself: #k=<key>. One tap and he is done.
    It is saved in the same place the settings field saves it, and the fragment is
    stripped from the address bar so it is left neither in the URL nor in history.
@@ -1334,6 +1364,17 @@ $('#key-clear').addEventListener('click', () => {
   toast('المفتاح اتحفظ من اللينك.');
 })();
 
+/* The proxy needs the words too: it is the same instruction the keyed path sends. */
+function generalSystemPrompt() {
+  return [
+    'إنت مساعد جوه أبلكيشن دراسة اسمه Datum. الطالب بيسألك في أي حاجة، مش عن محاضرة معيّنة.',
+    'بتتكلم مصري زي الطالب. الرد قصير ومفيد، من غير حشو.',
+    'مهم: ده شات عام. ممنوع تقول إن الإجابة جاية من المحاضرة أو من الدفتر، وممنوع تدّعي إنك بتقرا محاضرة.',
+    'لو السؤال عن محتوى محاضرة معيّنة، قول له إن ده مكانه تاب المحاضرة نفسه، وجاوب على قد اللي تعرفه بشكل عام بس.',
+    'لو في صور أو ملفات مرفقة، اتكلم عن اللي فيها بالظبط.'
+  ].join('\n');
+}
+
 /* ---------- the general chat: anything, and never dressed up as the lecture ---------- */
 const GKEY = 'draft.gchat';
 const gchat = { history: [], busy: false };
@@ -1344,7 +1385,7 @@ function gchatStored() {
 function gchatSave(list) {
   try { localStorage.setItem(GKEY, JSON.stringify(list.slice(-40))); } catch (e) {}
 }
-function gchatBubble(role, text) {
+function gchatBubble(role, text, files) {
   const log = $('#gchat-log');
   if (!log) return null;
   const el = document.createElement('div');
@@ -1353,6 +1394,24 @@ function gchatBubble(role, text) {
     ? '<div class="who">إنت</div><div class="bubble" dir="auto"></div>'
     : '<div class="who">شات عام</div><div class="bubble" dir="auto"></div>';
   el.querySelector('.bubble').innerHTML = isoText(text || '');
+  if (files && files.length) {
+    const strip = document.createElement('div');
+    strip.className = 'sent-files';
+    files.forEach(f => {
+      if (f.thumb) {
+        const img = document.createElement('img');
+        img.src = f.thumb;
+        img.alt = f.name || 'attachment';
+        strip.appendChild(img);
+      } else {
+        const chip = document.createElement('span');
+        chip.className = 'sent-file';
+        chip.textContent = f.name || 'file';
+        strip.appendChild(chip);
+      }
+    });
+    el.appendChild(strip);
+  }
   log.appendChild(el);
   log.scrollTop = log.scrollHeight;
   return el;
@@ -1363,37 +1422,54 @@ function paintGChat() {
   log.innerHTML = '';
   const stored = gchatStored();
   gchat.history = stored.map(m => ({ role: m.role === 'me' ? 'user' : 'model', parts: [{ text: m.text }] }));
-  stored.forEach(m => gchatBubble(m.role, m.text));
+  stored.forEach(m => gchatBubble(m.role, m.text, m.files));
   const empty = $('#gchat-empty');
   if (empty) empty.style.display = stored.length ? 'none' : '';
   const n = $('#gchat-keynote');
-  if (n) n.hidden = hasKey();
+  if (n) n.hidden = !(location.hash === '#key' && !hasKey());
 }
-function gchatRecord(role, text) {
+function gchatRecord(role, text, files) {
   const list = gchatStored();
-  list.push({ role, text, at: new Date().toISOString() });
+  list.push({ role, text, files: (files || []).map(f => ({ name: f.name, kind: f.kind, thumb: f.thumb })), at: new Date().toISOString() });
   gchatSave(list);
 }
-async function gchatAsk(q) {
-  if (!q || gchat.busy) return;
-  if (!hasKey()) { paintGChat(); toast('الشات العام محتاج مفتاح Gemini. حطّه فوق.'); return; }
+async function gchatAsk(q, files) {
+  const attached = files || [];
+  if ((!q && !attached.length) || gchat.busy) return;
   gchat.busy = true;
   const empty = $('#gchat-empty'); if (empty) empty.style.display = 'none';
   const input = $('#gask-input'); if (input) input.value = '';
-  const btn = $('#gask-form button'); if (btn) btn.disabled = true;
-  gchatBubble('me', q);
-  gchatRecord('me', q);
+  const btn = $('#gask-form button[type="submit"]'); if (btn) btn.disabled = true;
+  const shown = attached.map(f => ({ name: f.name, kind: f.kind, thumb: f.thumb }));
+  gchatBubble('me', q, shown);
+  gchatRecord('me', q, shown);
+  clearFiles();
   const a = gchatBubble('bot', '');
   const body = a && a.querySelector('.bubble');
   if (a) a.classList.add('streaming');
   let acc = '';
   const paint = () => { if (body) body.innerHTML = isoText(acc); const log = $('#gchat-log'); if (log) log.scrollTop = log.scrollHeight; };
+  const parts = attached.map(f => f.part).filter(Boolean);
   try {
-    await streamGeneral({
-      history: gchat.history.slice(-12),
-      question: q,
-      onToken: (t) => { acc += t; paint(); }
-    });
+    if (parts.length || !hasKey()) {
+      // No key, or files to carry: the proxy answers for anyone.
+      const r = await askProxy({
+        system: generalSystemPrompt(),
+        question: q,
+        parts,
+        temperature: 0.7,
+        maxOutputTokens: 900
+      });
+      if (!r || !r.ok) throw proxyError(r);
+      acc = String(r.text || '');
+      paint();
+    } else {
+      await streamGeneral({
+        history: gchat.history.slice(-12),
+        question: q,
+        onToken: (t) => { acc += t; paint(); }
+      });
+    }
     if (body && !acc.trim()) body.innerHTML = isoText('مفيش رد. جرّب تسأل تاني.');
     gchat.history.push({ role: 'user', parts: [{ text: q }] });
     gchat.history.push({ role: 'model', parts: [{ text: acc }] });
@@ -1405,9 +1481,11 @@ async function gchatAsk(q) {
       : (navigator.onLine === false ? 'مفيش نت، والشات العام محتاج نت.'
         : why === 'all-models'
           ? 'جوجل مش بترد دلوقتي: كل الموديلات اللي جرّبناها رفضت. جرّب تاني بعد شوية.' + (detail ? ' (' + (e && e.detail ? e.detail : '') + ')' : '')
-          : (why.indexOf('http-') === 0
-            ? 'جوجل رفضت الطلب (' + why.slice(5) + ')' + detail
-            : 'الشات مش عارف يوصل (' + why + ').'));
+          : why === 'proxy-unreachable' || why === 'proxy-timeout' || why.indexOf('proxy-http') === 0
+            ? 'الشات مش شغال دلوقتي: السيرفر اللي بيوصله لجوجل مش بيرد. باقي الأبلكيشن شغال عادي، وجرّب تاني بعد شوية.'
+            : (why.indexOf('http-') === 0
+              ? 'جوجل رفضت الطلب (' + why.slice(5) + ')' + detail
+              : 'الشات مش عارف يوصل (' + why + ').'));
     if (body) body.innerHTML = isoText(msg);
     // The question that failed is not kept, so the history the next try sends
     // stays a clean back-and-forth instead of two questions in a row.
@@ -1420,22 +1498,102 @@ async function gchatAsk(q) {
   if (btn) btn.disabled = false;
 }
 
+function proxyError(r) {
+  const e = new Error('proxy-' + ((r && r.status) || 0));
+  e.detail = (r && r.message) || '';
+  return e;
+}
+
 const gform = $('#gask-form');
+const gFiles = [];
+function renderFiles() {
+  const strip = $('#gask-attach-strip');
+  if (!strip) return;
+  strip.innerHTML = '';
+  strip.hidden = !gFiles.length;
+  gFiles.forEach((f, i) => {
+    const box = document.createElement('div');
+    box.className = 'att';
+    if (f.thumb) {
+      const img = document.createElement('img');
+      img.src = f.thumb; img.alt = f.name || 'attachment';
+      box.appendChild(img);
+    }
+    const label = document.createElement('span');
+    label.className = 'att-name';
+    label.textContent = f.name || 'file';
+    box.appendChild(label);
+    const x = document.createElement('button');
+    x.type = 'button';
+    x.className = 'att-x';
+    x.setAttribute('aria-label', 'Remove ' + (f.name || 'attachment'));
+    x.textContent = '×';
+    x.addEventListener('click', () => { gFiles.splice(i, 1); renderFiles(); });
+    box.appendChild(x);
+    strip.appendChild(box);
+  });
+}
+function clearFiles() { gFiles.length = 0; renderFiles(); }
+function totalBytes() { return gFiles.reduce((n, f) => n + (f.bytes || 0), 0); }
+
+async function addFiles(list) {
+  const incoming = Array.from(list || []);
+  for (const file of incoming) {
+    if (gFiles.length >= LIMITS.files) { toast('الحد ' + LIMITS.files + ' ملفات في الرسالة الواحدة.'); break; }
+    const got = await prepare(file);
+    if (got.error) { toast(got.error); continue; }
+    if (totalBytes() + (got.bytes || 0) > LIMITS.totalB64) {
+      toast('المرفقات كبيرة أوي مع بعض (الحد 4 ميجا). شيل واحد وجرّب تاني.');
+      break;
+    }
+    gFiles.push(got);
+  }
+  renderFiles();
+}
+
+const attachBtn = $('#gask-attach');
+const fileInput = $('#gask-file');
+if (attachBtn && fileInput) {
+  attachBtn.addEventListener('click', () => fileInput.click());
+  fileInput.addEventListener('change', () => { addFiles(fileInput.files); fileInput.value = ''; });
+}
+const gwrapEl = $('#screen-chat .gwrap');
+if (gwrapEl) {
+  ['dragenter', 'dragover'].forEach(t => gwrapEl.addEventListener(t, (e) => {
+    if (!e.dataTransfer || !Array.from(e.dataTransfer.types || []).includes('Files')) return;
+    e.preventDefault();
+    gwrapEl.classList.add('dropping');
+  }));
+  ['dragleave', 'dragend'].forEach(t => gwrapEl.addEventListener(t, () => gwrapEl.classList.remove('dropping')));
+  gwrapEl.addEventListener('drop', (e) => {
+    if (!e.dataTransfer) return;
+    e.preventDefault();
+    gwrapEl.classList.remove('dropping');
+    addFiles(e.dataTransfer.files);
+  });
+}
 if (gform) gform.addEventListener('submit', (e) => {
   e.preventDefault();
   const box = $('#gask-input');
   const q = (box.value || '').trim();
-  if (!q) return;
+  if (!q && !gFiles.length) return;
   if (/^AIza[0-9A-Za-z_\-]{30,}$/.test(q)) {
     setKey(q); box.value = ''; paintKeyState(); paintGChat(); toast('المفتاح اتحفظ على اللابتوب ده.');
     return;
   }
-  gchatAsk(q);
+  gchatAsk(q, gFiles.slice());
 });
+const ginput = $('#gask-input');
+if (ginput) {
+  ginput.addEventListener('paste', (e) => {
+    const items = (e.clipboardData && e.clipboardData.files) || [];
+    if (items.length) { e.preventDefault(); addFiles(items); }
+  });
+}
 const gquick = $('#gchat-quick');
 if (gquick) gquick.addEventListener('click', (e) => {
   const b = e.target.closest('button');
-  if (b) gchatAsk(b.dataset.q || b.textContent.trim());
+  if (b) gchatAsk(b.dataset.q || b.textContent.trim(), []);
 });
 const gkeyForm = $('#gask-key-form');
 if (gkeyForm) gkeyForm.addEventListener('submit', (e) => {
