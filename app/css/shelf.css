@@ -207,6 +207,24 @@ html[data-theme="dark"]{
 .facts .btn.danger{color:var(--s-bad);border-color:var(--s-line-strong)}
 .facts .btn.danger.armed{background:var(--s-bad-tint);border-color:var(--s-bad);color:var(--s-bad)}
 
+/* ---------- the register turns into cards before the columns can collide ----------
+   The desktop row is a six-column grid with fixed widths. Below about 1100px those
+   columns stop fitting, the header labels no longer line up with the cells, and a
+   long sheet name has nowhere to go. So the row becomes a card at that width, with
+   every value labelled, and nothing is clipped at any size. */
+@media (max-width:1100px){
+  .thead{display:none}
+  .table{border-radius:12px}
+  .trow{display:block;padding:12px 14px}
+  .trow > div{min-width:0}
+  .trow .nm{white-space:normal;overflow-wrap:anywhere}
+  .trow .cell{display:inline-block;margin:7px 16px 0 0;font-size:12px;white-space:normal}
+  .trow .cell .lbl{display:inline;color:var(--s-faint);font-size:10.5px;text-transform:uppercase;
+    letter-spacing:.05em;margin-right:6px}
+  .trow .acts{justify-content:flex-start;margin-top:12px;padding:12px 0 0;border-left:0;
+    border-top:1px solid var(--s-line-soft);min-height:0}
+}
+
 /* ---------- phone ---------- */
 @media (max-width:880px){
   .wrap{padding:0 16px;min-height:auto}
