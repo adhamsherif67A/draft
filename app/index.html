@@ -25,9 +25,33 @@
     });
   }
 </script>
-<link rel="stylesheet" href="css/draft.css">
-<link rel="stylesheet" href="css/ask.css">
-<link rel="stylesheet" href="css/shelf.css">
+<script>
+  /* A tab left open keeps the code it was opened with. This asks the deployed
+     build what it is, and reloads once when it is not this one. Offline it does
+     nothing at all, so the app still works with the connection cut. */
+  (function () {
+    var BUILD = '29';
+    window.__BUILD = BUILD;
+    var SEEN = 'draft.reloadedFor';
+    function check() {
+      if (navigator.onLine === false) return;
+      fetch('version.json?t=' + Date.now(), { cache: 'no-store' })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (d) {
+          if (!d || !d.build || String(d.build) === BUILD) return;
+          try { if (sessionStorage.getItem(SEEN) === String(d.build)) return; sessionStorage.setItem(SEEN, String(d.build)); } catch (e) {}
+          location.reload();
+        })
+        .catch(function () {});
+    }
+    window.addEventListener('load', check);
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) check(); });
+    window.addEventListener('focus', check);
+  })();
+</script>
+<link rel="stylesheet" href="css/draft.css?v=29">
+<link rel="stylesheet" href="css/ask.css?v=29">
+<link rel="stylesheet" href="css/shelf.css?v=29">
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
 <link rel="manifest" href="manifest.json">
@@ -46,6 +70,7 @@
         <div class="dtop-r">
           <span class="net" id="net"></span>
           <span id="term-label">Fall 2026</span>
+          <button class="theme plain" data-go="set" type="button" aria-label="Settings">Settings</button>
           <button class="theme" data-theme-btn aria-label="Switch between light and dark"><i></i><span>Light</span></button>
         </div>
       </header>
@@ -78,6 +103,7 @@
         </button>
         <div class="dtop-r">
           <span id="term-label-2">Fall 2026</span>
+          <button class="theme plain" data-go="set" type="button" aria-label="Settings">Settings</button>
           <button class="theme" data-theme-btn aria-label="Switch between light and dark"><i></i><span>Light</span></button>
         </div>
       </header>
@@ -113,6 +139,7 @@
         </button>
         <div class="dtop-r">
           <span id="term-label-3">Fall 2026</span>
+          <button class="theme plain" data-go="set" type="button" aria-label="Settings">Settings</button>
           <button class="theme" data-theme-btn aria-label="Switch between light and dark"><i></i><span>Light</span></button>
         </div>
       </header>
@@ -208,6 +235,7 @@
     <header class="hdr">
       <button class="brand" data-go="home"><span class="mark" id="mark4"></span><span class="word">Datum</span></button>
       <div class="right">
+        <button class="theme-tgl" data-go="set" type="button" aria-label="Settings"><span>Settings</span></button>
         <button class="theme-tgl" data-theme-btn><span class="dot"></span><span>Theme</span></button>
         <span class="label" id="book-hdr-label"></span>
       </div>
@@ -269,9 +297,14 @@
               <p class="ask-lede">اسأل بالمصري عادي. الرد بييجي من كلام المحاضرة بس، وتحت كل رد السطر اللي جاوب منه.</p>
               <div class="ask">
                 <div class="keynote" id="ask-keynote" hidden>
-                  <div class="kt">محتاج مفتاح Gemini عشان الشات يرد</div>
-                  <p>من غير مفتاح، الردود بتيجي من سطور المحاضرة نفسها بس. حط المفتاح مرة واحدة وهيفضل محفوظ على اللابتوب ده.</p>
-                  <button class="btn btn-sm" type="button" id="ask-gokey">افتح الإعدادات</button>
+                  <div class="kt">الشات بيفضل أحسن بمفتاح Gemini</div>
+                  <p>من غير مفتاح، الردود بتيجي من سطور المحاضرة نفسها. حطّه هنا مرة واحدة، وهيفضل محفوظ على اللابتوب ده.</p>
+                  <form class="key-inline" id="ask-key-form" autocomplete="off">
+                    <input id="ask-f-key" type="password" dir="ltr" placeholder="الصق مفتاح Gemini هنا"
+                           autocomplete="off" spellcheck="false" aria-label="Gemini API key">
+                    <button class="btn btn-sm btn-primary" type="submit">احفظ المفتاح</button>
+                  </form>
+                  <p class="key-note">بيتبعت لجوجل بس. مش بيتكتب جوه الأبلكيشن، ومش بيتحفظ في الملف المضغوط.</p>
                 </div>
                 <div class="chat-log" id="chat-log"></div>
                 <div class="chat-empty" id="chat-empty">
@@ -337,7 +370,7 @@
           <button class="btn line" type="button" id="key-clear">Remove the key</button>
         </div>
         <p class="setup-note">Kept in this browser only, on this machine. It is never written into the app, never in the zip, and it goes nowhere except Google.</p>
-        <p class="setup-note"><button class="linkish" type="button" data-go="book">Back to the lecture</button></p>
+        <p class="setup-note"><button class="linkish" type="button" data-go="home" id="set-back">Back to the start</button></p>
       </form>
     </div>
   </section>
@@ -449,6 +482,6 @@
   </div>
 </div>
 
-<script type="module" src="js/app.js?v=27"></script>
+<script type="module" src="js/app.js?v=29"></script>
 </body>
 </html>

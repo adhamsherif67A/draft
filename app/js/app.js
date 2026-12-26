@@ -111,7 +111,13 @@ window.addEventListener('popstate', (e) => applyState(e.state));
 history.replaceState({ v: 'home' }, '');
 
 $$('[data-go]').forEach(b => b.addEventListener('click', () => {
-  if (b.dataset.go === 'home') nav('home');
+  const g = b.dataset.go;
+  if (g === 'home') nav('home');
+  else if (g === 'set') nav('set');
+  else if (g === 'book') {
+    const l = lectures().find(x => x.id === selLecId) || lectures()[0];
+    if (l) nav('book', { lec: l.id }); else nav('lec');
+  }
 }));
 $$('#obj-draw').forEach(el => el.addEventListener('click', () => nav('draw')));
 $$('#obj-lec').forEach(el => el.addEventListener('click', () => {
@@ -1216,7 +1222,7 @@ async function chatAsk(q) {
     const why = String((e && e.message) || e);
     if (body) {
       body.textContent = why === 'no-key'
-        ? 'محتاج مفتاح Gemini. افتح الإعدادات وحطه مرة واحدة.'
+        ? 'محتاج مفتاح Gemini. حطّه في الخانة اللي فوق في نفس التاب.'
         : (navigator.onLine === false
           ? 'مفيش نت، والشات محتاج نت. باقي الأبلكيشن شغال عادي.'
           : 'الشات مش عارف يوصل. لو المفتاح غلط، غيّره من الإعدادات.');
@@ -1228,8 +1234,18 @@ async function chatAsk(q) {
 
 $('#ask-form').addEventListener('submit', (e) => {
   e.preventDefault();
-  const q = $('#ask-input').value.trim();
-  if (q) chatAsk(q);
+  const box = $('#ask-input');
+  const q = (box.value || '').trim();
+  if (!q) return;
+  // A key pasted into the box is a key, not a question: save it and say so.
+  if (/^AIza[0-9A-Za-z_\-]{30,}$/.test(q)) {
+    setKey(q);
+    box.value = '';
+    paintKeyState();
+    toast('المفتاح اتحفظ على اللابتوب ده.');
+    return;
+  }
+  chatAsk(q);
 });
 
 $('#chat-quick').addEventListener('click', (e) => {
@@ -1245,6 +1261,14 @@ $('#chat-quick').addEventListener('click', (e) => {
 
 /* ---------- settings: the key ---------- */
 function paintKeyState() {
+  // The way back out of Settings says where it actually goes: the open lecture
+  // if there is one, otherwise the start.
+  const back = $('#set-back');
+  if (back) {
+    const l = lectures().find(x => x.id === selLecId);
+    back.textContent = l ? 'Back to the lecture' : 'Back to the start';
+    back.dataset.go = l ? 'book' : 'home';
+  }
   const el = $('#key-state');
   if (!el) return;
   const k = getKey();
@@ -1267,7 +1291,34 @@ $('#key-clear').addEventListener('click', () => {
   paintKeyState();
   toast('Key removed.');
 });
-$('#ask-gokey').addEventListener('click', () => nav('set'));
+/* A key can also arrive in the link itself: #k=<key>. One tap and he is done.
+   It is saved in the same place the settings field saves it, and the fragment is
+   stripped from the address bar so it is left neither in the URL nor in history.
+   A fragment never reaches a server, so it cannot land in a log. */
+(function keyFromLink() {
+  const m = /(?:^#|[#&])(?:k|key|apikey|gemini)=([^&]+)/i.exec(location.hash || '');
+  if (!m) return;
+  let v = '';
+  try { v = decodeURIComponent(m[1]).trim(); } catch (e) { v = m[1].trim(); }
+  if (!v) return;
+  setKey(v);
+  try { history.replaceState(history.state, '', location.pathname + location.search); } catch (e) {}
+  paintKeyState();
+  toast('المفتاح اتحفظ من اللينك.');
+})();
+
+/* The key can be pasted right here in the Ask tab: no trip to another screen. */
+const askKeyForm = $('#ask-key-form');
+if (askKeyForm) askKeyForm.addEventListener('submit', (e) => {
+  e.preventDefault();
+  const f = $('#ask-f-key');
+  const v = (f && f.value || '').trim();
+  if (!v) { toast('الصق المفتاح الأول.'); return; }
+  setKey(v);
+  if (f) f.value = '';
+  paintKeyState();
+  toast('المفتاح اتحفظ على اللابتوب ده.');
+});
 
 /* ---------- toast ---------- */
 function toast(msg) {
@@ -1280,7 +1331,15 @@ window.addEventListener('toast', (e) => toast(e.detail));
 function escapeHtml(s) { return (s || '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
 window.__toast = toast;
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
-  window.addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => {}); });
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then((reg) => {
+      // Ask for a new shell now and then, so a laptop left open overnight picks
+      // the next build up instead of running yesterday's code.
+      const ping = () => { reg.update().catch(() => {}); };
+      setInterval(ping, 10 * 60 * 1000);
+      document.addEventListener('visibilitychange', () => { if (!document.hidden) ping(); });
+    }).catch(() => {});
+  });
 }
 window.__feed = (f32) => rec && rec.engine && rec.engine._feed && rec.engine._feed(f32);
 window.__flush = () => rec && rec.engine && rec.engine._flush && rec.engine._flush();

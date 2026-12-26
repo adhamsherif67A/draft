@@ -66,6 +66,8 @@ html[data-theme="dark"]{
   box-shadow:var(--s-shadow-sm);cursor:pointer}
 .theme:hover{background:var(--s-surface-2);border-color:var(--s-line-strong)}
 .theme i{width:9px;height:9px;border-radius:50%;background:var(--s-accent);box-shadow:0 0 0 3px var(--s-tint)}
+.theme.plain{padding:6px 13px}
+.theme.plain:active{background:var(--s-surface-2)}
 
 /* ---------- controls ---------- */
 .wrap .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;background:var(--s-surface);
