@@ -176,3 +176,57 @@ html[data-theme="dark"] #page-ask .chat-quick button{background:rgba(255,255,255
 .key-inline input:focus{border-color:var(--s-accent,#D9541E);box-shadow:0 0 0 3px var(--s-tint,rgba(217,84,30,.12))}
 .key-inline .btn{flex:0 0 auto}
 .keynote .key-note{margin:9px 0 0;font-size:11.5px;line-height:1.6;color:var(--s-muted,rgba(20,23,26,.55))}
+
+#screen-chat .chat-log{display:flex;flex-direction:column;gap:18px;max-height:min(46vh,420px);overflow-y:auto;
+  margin:0 0 18px;padding:2px 2px 2px 0}
+#screen-chat .chat-log:empty{display:none}
+#screen-chat .msg .who{font-size:8.5px;letter-spacing:.2em;text-transform:uppercase;color:var(--faint);margin:0 0 7px}
+#screen-chat .msg .bubble{font-size:16px;line-height:1.78;color:var(--ink);white-space:pre-wrap;max-width:66ch;
+  font-family:"IBM Plex Sans Arabic","IBM Plex Sans",sans-serif}
+#screen-chat .msg.me .bubble{color:var(--ink);font-weight:500}
+#screen-chat .msg.me{border-left:1px solid var(--rule);padding-left:16px}
+#screen-chat .msg.bot{border-left:1px solid var(--accent);padding-left:16px;animation:askIn .18s ease-out both}
+#screen-chat .msg.bot.streaming .bubble::after{content:"";display:inline-block;width:7px;height:1.05em;background:var(--accent);
+  vertical-align:-.18em;margin-left:3px;animation:blink 1s steps(2,end) infinite}
+@keyframes blink{50%{opacity:0}}
+#screen-chat .src{margin-top:9px;min-height:0}
+#screen-chat .srcline{display:inline-flex;align-items:center;gap:9px;background:none;border:0;padding:0;cursor:pointer;
+  font-family:inherit;font-size:9px;letter-spacing:.16em;text-transform:uppercase;color:var(--accent)}
+#screen-chat .srcline .chip{font-size:8px;letter-spacing:.12em;padding:3px 7px;border:1px solid currentColor;border-radius:2px}
+#screen-chat .srcline:hover .t{text-decoration:underline}
+#screen-chat .nosrc{font-size:9px;letter-spacing:.14em;text-transform:uppercase;color:var(--faint)}
+#screen-chat .chat-quick{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#screen-chat .chat-quick button{display:block;width:100%;text-align:start;white-space:normal;
+  font-family:"IBM Plex Sans Arabic","IBM Plex Sans",sans-serif;font-size:14px;line-height:1.5;
+  padding:15px 16px;min-height:58px;background:#fff;border:1px solid var(--rule);border-radius:3px;
+  color:var(--ink);cursor:pointer;transition:border-color .16s ease,transform .16s ease}
+#screen-chat .chat-quick button:hover{border-color:var(--ink);transform:translateY(-1px)}
+html[data-theme="dark"] #screen-chat .chat-quick button{background:rgba(255,255,255,.04)}
+
+/* ---------- the general chat: same conversation look, its own place ---------- */
+#screen-chat .gwrap{
+  width:100%;min-width:0;box-sizing:border-box;max-width:880px;margin:0 auto;
+  padding:clamp(16px,2.6vh,30px) clamp(20px,5vw,64px) 40px;
+  display:flex;flex-direction:column;min-height:calc(100vh - 92px)
+}
+#screen-chat .ghead,#screen-chat .gchat-empty,#screen-chat .keynote,#screen-chat .ask-form,#screen-chat .gnote{flex:0 0 auto}
+#screen-chat .chat-log{flex:1 1 auto;min-height:0;max-height:none}
+#screen-chat .chat-log:empty{display:none}
+#screen-chat .ghead{margin:0 0 26px;max-width:70ch}
+#screen-chat .glabel{font-size:9px;letter-spacing:.2em;text-transform:uppercase;color:var(--accent);margin:0 0 12px}
+#screen-chat h2{font-family:"Playfair Display",Georgia,serif;font-size:clamp(25px,3vw,33px);line-height:1.25;letter-spacing:-.01em;color:var(--ink);margin:0 0 12px}
+#screen-chat .glede{font-size:14px;line-height:1.8;color:var(--muted);margin:0}
+#screen-chat .gnote{font-size:11.5px;line-height:1.6;color:var(--faint);margin:16px 0 0}
+#screen-chat .chat-log{margin:0 0 22px}
+#screen-chat .gchat-empty{margin:0 0 20px}
+#screen-chat .ask-form{border-top:1px solid var(--rule-soft);padding-top:16px}
+#screen-chat .ask-form input{flex:1;min-width:0;background:#fff;border:1px solid var(--rule);border-radius:3px;
+  padding:15px 16px;font-size:15px;font-family:"IBM Plex Sans Arabic","IBM Plex Sans",sans-serif;color:var(--ink)}
+#screen-chat .ask-form input::placeholder{color:var(--faint)}
+#screen-chat .ask-form input:focus{outline:0;border-color:var(--ink);box-shadow:0 0 0 3px rgba(27,42,65,.06)}
+#screen-chat .ask-form button{flex:0 0 auto;min-width:104px;background:var(--ink);color:var(--paper);border:1px solid var(--ink);
+  border-radius:3px;padding:0 26px;font-size:10px;letter-spacing:.18em;text-transform:uppercase;cursor:pointer}
+html[data-theme="dark"] #screen-chat .ask-form input{background:rgba(255,255,255,.04)}
+html[data-theme="dark"] #screen-chat .ask-form button{background:var(--ink);color:var(--bg)}
+#page-ask .ask-else{font-size:12.5px;color:var(--faint);margin:14px 0 0}
+#page-ask .ask-else .linkish{font-size:12.5px}

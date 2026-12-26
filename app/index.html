@@ -30,7 +30,7 @@
      build what it is, and reloads once when it is not this one. Offline it does
      nothing at all, so the app still works with the connection cut. */
   (function () {
-    var BUILD = '29';
+    var BUILD = '30';
     window.__BUILD = BUILD;
     var SEEN = 'draft.reloadedFor';
     function check() {
@@ -49,9 +49,9 @@
     window.addEventListener('focus', check);
   })();
 </script>
-<link rel="stylesheet" href="css/draft.css?v=29">
-<link rel="stylesheet" href="css/ask.css?v=29">
-<link rel="stylesheet" href="css/shelf.css?v=29">
+<link rel="stylesheet" href="css/draft.css?v=30">
+<link rel="stylesheet" href="css/ask.css?v=30">
+<link rel="stylesheet" href="css/shelf.css?v=30">
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
 <link rel="manifest" href="manifest.json">
@@ -70,6 +70,7 @@
         <div class="dtop-r">
           <span class="net" id="net"></span>
           <span id="term-label">Fall 2026</span>
+          <button class="theme plain" data-go="chat" type="button">Chat</button>
           <button class="theme plain" data-go="set" type="button" aria-label="Settings">Settings</button>
           <button class="theme" data-theme-btn aria-label="Switch between light and dark"><i></i><span>Light</span></button>
         </div>
@@ -320,6 +321,7 @@
                   <input id="ask-input" dir="auto" placeholder="اسأل أي حاجة عن المحاضرة" autocomplete="off">
                   <button type="submit">اسأل</button>
                 </form>
+                <p class="ask-else">مش سؤال عن المحاضرة؟ <button type="button" class="linkish" data-go="chat">كلّمني في أي حاجة</button></p>
               </div>
               <aside class="ask-side" id="ask-side">
                 <div class="side-h"><span>Sources</span><span id="ask-side-n">1</span></div>
@@ -345,6 +347,49 @@
     </div>
   </section>
 
+
+  <!-- ============ CHAT: anything, not the lecture ============ -->
+  <section class="screen" id="screen-chat">
+    <header class="hdr">
+      <button class="brand" data-go="home"><span class="mark" id="mark9"></span><span class="word">Datum</span></button>
+      <div class="right">
+        <button class="theme-tgl" data-go="set" type="button" aria-label="Settings"><span>Settings</span></button>
+        <button class="theme-tgl" data-theme-btn><span class="dot"></span><span>Theme</span></button>
+      </div>
+    </header>
+    <div class="hrule"></div>
+    <div class="gwrap">
+      <div class="ghead">
+        <div class="glabel">General chat &middot; not the lecture</div>
+        <h2>أي حاجة، برّه المحاضرة</h2>
+        <p class="glede">شات عادي مع الموديل في أي موضوع. مفيش سطور من المحاضرة هنا، ومفيش مصدر ولا وقت تحت الرد. أسئلة المحاضرة مكانها تاب Ask جوه الدفتر.</p>
+      </div>
+      <div class="chat-log" id="gchat-log"></div>
+      <div class="gchat-empty" id="gchat-empty">
+        <div class="ask-hint">مش عارف تبدأ منين؟</div>
+        <div class="chat-quick" id="gchat-quick">
+          <button type="button" data-q="اشرحلي يعني إيه closed loop control ببساطة">اشرحلي closed loop control</button>
+          <button type="button" data-q="اكتبلي خطة مراجعة لمادة هيدروليكس قبل الامتحان">خطة مراجعة للمادة</button>
+          <button type="button" data-q="إيه الفرق بين pump و compressor؟">pump ولا compressor؟</button>
+        </div>
+      </div>
+      <div class="keynote" id="gchat-keynote" hidden>
+        <div class="kt">الشات العام محتاج مفتاح Gemini</div>
+        <p>المحاضرة شغالة من غير مفتاح، لكن الكلام العام محتاج الموديل. حطّه هنا مرة واحدة، وهيفضل محفوظ على اللابتوب ده.</p>
+        <form class="key-inline" id="gask-key-form" autocomplete="off">
+          <input id="gask-f-key" type="password" dir="ltr" placeholder="الصق مفتاح Gemini هنا"
+                 autocomplete="off" spellcheck="false" aria-label="Gemini API key">
+          <button class="btn btn-sm btn-primary" type="submit">احفظ المفتاح</button>
+        </form>
+        <p class="key-note">بيتبعت لجوجل بس. مش بيتكتب جوه الأبلكيشن، ومش بيتحفظ في الملف المضغوط.</p>
+      </div>
+      <form class="ask-form" id="gask-form" autocomplete="off">
+        <input id="gask-input" dir="auto" placeholder="اكتب أي حاجة" autocomplete="off">
+        <button type="submit">ابعت</button>
+      </form>
+      <p class="gnote">ده شات عام. الإجابات مش من المحاضرة، ومش بتتسجّل في الدفتر.</p>
+    </div>
+  </section>
 
   <!-- ============ SETTINGS ============ -->
   <section class="screen" id="screen-set">
@@ -471,8 +516,8 @@
       <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M3 3 L13 13 M13 3 L3 13" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" fill="none"/></svg>
     </button>
     <div class="as-lec" id="as-lec"></div>
-    <h2 class="as-q" id="as-q"></h2>
-    <div class="as-a" id="as-a"></div>
+    <h2 class="as-q" id="as-q" dir="auto"></h2>
+    <div class="as-a" id="as-a" dir="auto"></div>
     <div class="as-src" id="as-src">
       <div class="as-lbl">The lines it came from</div>
       <div class="as-lines" id="as-lines"></div>
@@ -482,6 +527,6 @@
   </div>
 </div>
 
-<script type="module" src="js/app.js?v=29"></script>
+<script type="module" src="js/app.js?v=30"></script>
 </body>
 </html>

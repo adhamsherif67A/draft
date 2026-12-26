@@ -1,6 +1,6 @@
 import { createEngine, hasGoogle, warmLocal } from './stt.js';
 import { mountBook, ask, askLecture, renderAsk, contextLines, isoText } from './book.js';
-import { hasKey, getKey, setKey, clearKey, keyTail, streamAnswer, splitCitation } from './gemini.js';
+import { hasKey, getKey, setKey, clearKey, keyTail, streamAnswer, streamGeneral, splitCitation } from './gemini.js';
 import { partSVG } from './geometry.js';
 import { parts, renamePart, removePart } from './parts.js';
 import { mmss } from './text.js';
@@ -73,6 +73,7 @@ function show(id) {
   if (id === 'lec') paintLec();
   if (id === 'sheets') paintSheets();
   if (id === 'set') paintKeyState();
+  if (id === 'chat') paintGChat();
   window.scrollTo(0, 0);
   if (id === 'draw' && !drawReady) {
     drawReady = true;
@@ -114,6 +115,7 @@ $$('[data-go]').forEach(b => b.addEventListener('click', () => {
   const g = b.dataset.go;
   if (g === 'home') nav('home');
   else if (g === 'set') nav('set');
+  else if (g === 'chat') nav('chat');
   else if (g === 'book') {
     const l = lectures().find(x => x.id === selLecId) || lectures()[0];
     if (l) nav('book', { lec: l.id }); else nav('lec');
@@ -168,11 +170,13 @@ function lecMetaLine(l) {
 }
 function ansHTML(a, i) {
   const n = (a.lines || []).length;
+  // dir="auto" so the paragraph takes its direction from the words themselves,
+  // and isoText so a Latin term or a number stays one piece inside the Arabic.
   return `<div class="ans" data-ans="${i}" role="button" tabindex="0" aria-label="Open this answer in full">` +
-    `<div class="q">${escapeHtml(a.q)}</div>` +
-    `<div class="a">${escapeHtml(a.a || '')}</div>` +
+    `<div class="q" dir="auto">${isoText(a.q)}</div>` +
+    `<div class="a" dir="auto">${isoText(a.a || '')}</div>` +
     `<div class="foot">` +
-      (a.cite ? `<span class="chip">${escapeHtml(a.cite)}</span>` : '') +
+      (a.cite ? `<span class="chip" dir="ltr">${escapeHtml(a.cite)}</span>` : '') +
       `<span class="open">Open${n > 1 ? ' · ' + n + ' lines' : ''} ›</span>` +
     `</div></div>`;
 }
@@ -289,8 +293,8 @@ function paintLec() {
     work.innerHTML = `
       <div class="srcpanel">
         <h3>This lecture's sources</h3>
-        ${srcs.map(([k, t, m]) => `<div class="srow"><span class="chip${k === 'REC' ? ' chip-accent' : ''}">${escapeHtml(k)}</span>` +
-          `<span class="t">${escapeHtml(t)}</span><span class="m mono">${escapeHtml(m)}</span></div>`).join('')}
+        ${srcs.map(([k, t, m]) => `<div class="srow"><span class="chip${k === 'REC' ? ' chip-accent' : ''}" dir="ltr">${escapeHtml(k)}</span>` +
+          `<span class="t" dir="auto">${isoText(t)}</span><span class="m mono" dir="ltr">${escapeHtml(m)}</span></div>`).join('')}
         <div class="openwrap"><button class="btn btn-sm" id="lec-open">Open notebook</button></div>
       </div>
       <div class="anscol">
@@ -339,7 +343,7 @@ async function runLecAsk(lec, q) {
   const btn = $('#lec-ask button');
   if (btn) btn.disabled = true;
   list.insertAdjacentHTML('afterbegin',
-    `<div class="ans pending" id="lec-pending"><div class="q">${escapeHtml(q)}</div><div class="a">Reading the lecture…</div></div>`);
+    `<div class="ans pending" id="lec-pending"><div class="q" dir="auto">${isoText(q)}</div><div class="a">Reading the lecture…</div></div>`);
   if (!window.__curLec || window.__curLec.id !== lec.id) { try { mountBook(lec); } catch (e) {} }
   let entry = null;
   try { entry = await ask(q); }
@@ -388,12 +392,12 @@ function openAnswer(i, opts) {
   if (!a) return;
   sheetAt = { i, lec };
   $('#as-lec').textContent = [lec.title, fmtBookDate(lec.date)].filter(Boolean).join(' · ');
-  $('#as-q').textContent = a.q;
-  $('#as-a').textContent = a.a || '';
+  $('#as-q').innerHTML = isoText(a.q);
+  $('#as-a').innerHTML = isoText(a.a || '');
   const lines = a.lines || [];
   $('#as-lines').innerHTML = lines.map(l =>
-    `<div class="as-line"><span class="chip">${escapeHtml(l.at || 'REC')}</span>` +
-    `<span class="t">${escapeHtml(l.t)}</span></div>`).join('');
+    `<div class="as-line"><span class="chip" dir="ltr">${escapeHtml(l.at || 'REC')}</span>` +
+    `<span class="t" dir="auto">${isoText(l.t)}</span></div>`).join('');
   const btn = $('#as-open');
   btn.textContent = lines.length && lines[0].at ? 'Open the notebook at ' + lines[0].at : 'Open the notebook';
   $('#as-src').style.display = lines.length ? '' : 'none';
@@ -1306,6 +1310,109 @@ $('#key-clear').addEventListener('click', () => {
   paintKeyState();
   toast('المفتاح اتحفظ من اللينك.');
 })();
+
+/* ---------- the general chat: anything, and never dressed up as the lecture ---------- */
+const GKEY = 'draft.gchat';
+const gchat = { history: [], busy: false };
+
+function gchatStored() {
+  try { const v = JSON.parse(localStorage.getItem(GKEY) || '[]'); return Array.isArray(v) ? v : []; } catch (e) { return []; }
+}
+function gchatSave(list) {
+  try { localStorage.setItem(GKEY, JSON.stringify(list.slice(-40))); } catch (e) {}
+}
+function gchatBubble(role, text) {
+  const log = $('#gchat-log');
+  if (!log) return null;
+  const el = document.createElement('div');
+  el.className = 'msg ' + role;
+  el.innerHTML = role === 'me'
+    ? '<div class="who">إنت</div><div class="bubble" dir="auto"></div>'
+    : '<div class="who">شات عام</div><div class="bubble" dir="auto"></div>';
+  el.querySelector('.bubble').innerHTML = isoText(text || '');
+  log.appendChild(el);
+  log.scrollTop = log.scrollHeight;
+  return el;
+}
+function paintGChat() {
+  const log = $('#gchat-log');
+  if (!log) return;
+  log.innerHTML = '';
+  const stored = gchatStored();
+  gchat.history = stored.map(m => ({ role: m.role === 'me' ? 'user' : 'model', parts: [{ text: m.text }] }));
+  stored.forEach(m => gchatBubble(m.role, m.text));
+  const empty = $('#gchat-empty');
+  if (empty) empty.style.display = stored.length ? 'none' : '';
+  const n = $('#gchat-keynote');
+  if (n) n.hidden = hasKey();
+}
+function gchatRecord(role, text) {
+  const list = gchatStored();
+  list.push({ role, text, at: new Date().toISOString() });
+  gchatSave(list);
+}
+async function gchatAsk(q) {
+  if (!q || gchat.busy) return;
+  if (!hasKey()) { paintGChat(); toast('الشات العام محتاج مفتاح Gemini. حطّه فوق.'); return; }
+  gchat.busy = true;
+  const empty = $('#gchat-empty'); if (empty) empty.style.display = 'none';
+  const input = $('#gask-input'); if (input) input.value = '';
+  const btn = $('#gask-form button'); if (btn) btn.disabled = true;
+  gchatBubble('me', q);
+  gchatRecord('me', q);
+  const a = gchatBubble('bot', '');
+  const body = a && a.querySelector('.bubble');
+  if (a) a.classList.add('streaming');
+  let acc = '';
+  const paint = () => { if (body) body.innerHTML = isoText(acc); const log = $('#gchat-log'); if (log) log.scrollTop = log.scrollHeight; };
+  try {
+    await streamGeneral({
+      history: gchat.history.slice(-12),
+      question: q,
+      onToken: (t) => { acc += t; paint(); }
+    });
+    if (body && !acc.trim()) body.innerHTML = isoText('مفيش رد. جرّب تسأل تاني.');
+    gchat.history.push({ role: 'user', parts: [{ text: q }] });
+    gchat.history.push({ role: 'model', parts: [{ text: acc }] });
+    gchatRecord('bot', acc.trim());
+  } catch (e) {
+    const why = String((e && e.message) || e);
+    const msg = why === 'no-key' ? 'محتاج مفتاح Gemini.'
+      : (navigator.onLine === false ? 'مفيش نت، والشات العام محتاج نت.' : 'الشات مش عارف يوصل. لو المفتاح غلط، غيّره من الإعدادات.');
+    if (body) body.innerHTML = isoText(msg);
+  }
+  if (a) a.classList.remove('streaming');
+  gchat.busy = false;
+  if (btn) btn.disabled = false;
+}
+
+const gform = $('#gask-form');
+if (gform) gform.addEventListener('submit', (e) => {
+  e.preventDefault();
+  const box = $('#gask-input');
+  const q = (box.value || '').trim();
+  if (!q) return;
+  if (/^AIza[0-9A-Za-z_\-]{30,}$/.test(q)) {
+    setKey(q); box.value = ''; paintKeyState(); paintGChat(); toast('المفتاح اتحفظ على اللابتوب ده.');
+    return;
+  }
+  gchatAsk(q);
+});
+const gquick = $('#gchat-quick');
+if (gquick) gquick.addEventListener('click', (e) => {
+  const b = e.target.closest('button');
+  if (b) gchatAsk(b.dataset.q || b.textContent.trim());
+});
+const gkeyForm = $('#gask-key-form');
+if (gkeyForm) gkeyForm.addEventListener('submit', (e) => {
+  e.preventDefault();
+  const f = $('#gask-f-key');
+  const v = (f && f.value || '').trim();
+  if (!v) { toast('الصق المفتاح الأول.'); return; }
+  setKey(v); if (f) f.value = '';
+  paintKeyState(); paintGChat();
+  toast('المفتاح اتحفظ على اللابتوب ده.');
+});
 
 /* The key can be pasted right here in the Ask tab: no trip to another screen. */
 const askKeyForm = $('#ask-key-form');

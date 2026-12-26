@@ -1,6 +1,6 @@
 // Keeps the shell of the app on the device so it opens instantly and still opens
 // with no connection. The speech model is deliberately not cached here.
-const CACHE = 'draft-shell-v22';
+const CACHE = 'draft-shell-v23';
 const SHELL = ['./', './index.html', './css/draft.css', './css/shelf.css', './js/app.js', './assets/logo.svg', './assets/cover-lectures.svg', './assets/cover-drawings.svg', './manifest.json'];
 
 self.addEventListener('install', (e) => {

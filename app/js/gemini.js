@@ -52,6 +52,35 @@ export async function streamAnswer({ lec, lines, history, question, onToken, onD
     contents: (history || []).concat([{ role: 'user', parts: [{ text: question }] }]),
     generationConfig: { temperature: 0.2, maxOutputTokens: 700 }
   };
+  await stream(key, body, onToken, signal);
+  onDone && onDone();
+}
+
+/* The general chat. Same model and the same streaming, with no lecture and no
+   lecture lines: it is told plainly that it is not the lecture, so it cannot
+   pass an answer off as one that came from the notebook. */
+export function generalPrompt() {
+  return [
+    'إنت مساعد جوه أبلكيشن دراسة اسمه Datum. الطالب بيسألك في أي حاجة، مش عن محاضرة معيّنة.',
+    'بتتكلم مصري زي الطالب. الرد قصير ومفيد، من غير حشو.',
+    'مهم: ده شات عام. ممنوع تقول إن الإجابة جاية من المحاضرة أو من الدفتر، وممنوع تدّعي إنك بتقرا محاضرة.',
+    'لو السؤال عن محتوى محاضرة معيّنة، قول له إن ده مكانه تاب المحاضرة نفسه، وجاوب على قد اللي تعرفه بشكل عام بس.'
+  ].join('\n');
+}
+
+export async function streamGeneral({ history, question, onToken, onDone, signal }) {
+  const key = getKey();
+  if (!key) throw new Error('no-key');
+  const body = {
+    system_instruction: { parts: [{ text: generalPrompt() }] },
+    contents: (history || []).concat([{ role: 'user', parts: [{ text: question }] }]),
+    generationConfig: { temperature: 0.7, maxOutputTokens: 900 }
+  };
+  await stream(key, body, onToken, signal);
+  onDone && onDone();
+}
+
+async function stream(key, body, onToken, signal) {
   let got = false;
   const url = ENDPOINT + MODEL + ':streamGenerateContent?alt=sse&key=' + encodeURIComponent(key);
   try {
@@ -89,7 +118,6 @@ export async function streamAnswer({ lec, lines, history, question, onToken, onD
     if (!plain) throw e;
     onToken && onToken(plain);
   }
-  onDone && onDone();
 }
 
 async function once({ key, body, signal }) {
