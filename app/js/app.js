@@ -1,5 +1,5 @@
 import { createEngine, hasGoogle, warmLocal } from './stt.js';
-import { mountBook, ask, renderAsk } from './book.js';
+import { mountBook, ask, askLecture, renderAsk } from './book.js';
 import { partSVG } from './geometry.js';
 import { parts, renamePart, removePart } from './parts.js';
 import { mmss } from './text.js';
@@ -174,7 +174,8 @@ function paintDoors() {
   const all = lectures(), list = parts();
   const doors = $('#doors');
   if (!doors) return;
-  const mins = Math.round(all.reduce((s, l) => s + (Number(l.duration) > 0 ? Number(l.duration) / 60 : 0), 0));
+  const minsRaw = Math.round(all.reduce((s, l) => s + (Number(l.duration) > 0 ? Number(l.duration) / 60 : 0), 0));
+  const mins = all.length ? Math.max(1, minsRaw) : 0;
   const ok = list.filter(p => p.check && p.check.ok).length;
 
   const lecInside = all.length
@@ -192,7 +193,7 @@ function paintDoors() {
     <div class="door" data-door="lec" role="button" tabindex="0" aria-label="Open lectures">
       <div class="dcover"><img data-art="cover-lectures" src="${artPath('cover-lectures')}" alt="" width="640" height="200" draggable="false"></div>
       <h2>Lectures <span class="n">${all.length}</span></h2>
-      <div class="count">${all.length ? mins + ' minutes recorded · ' : ''}every source stays with its lecture</div>
+      <div class="count">${all.length ? mins + (mins === 1 ? ' minute recorded · ' : ' minutes recorded · ') : ''}every source stays with its lecture</div>
       <p>Each lecture is its own notebook: the recording, whatever you added to it, and every answer it has given, with the line it came from.</p>
       <div class="inside"><div class="lbl">Inside</div>${lecInside}</div>
       <div class="go">
@@ -245,7 +246,8 @@ function paintLec() {
   const all = lectures();
   const shelf = $('#lec-shelf'), work = $('#lec-work'), meta = $('#lec-meta');
   if (!shelf || !work) return;
-  const mins = Math.round(all.reduce((s, l) => s + (Number(l.duration) > 0 ? Number(l.duration) / 60 : 0), 0));
+  const minsRaw = Math.round(all.reduce((s, l) => s + (Number(l.duration) > 0 ? Number(l.duration) / 60 : 0), 0));
+  const mins = all.length ? Math.max(1, minsRaw) : 0;
   if (meta) {
     meta.textContent = all.length
       ? `${all.length} notebook${all.length === 1 ? '' : 's'} · ${mins} minute${mins === 1 ? '' : 's'} · every source stays with its lecture`
@@ -745,6 +747,7 @@ let rec = null;
 function startRecording(meta) {
   rec = {
     meta,
+    demo: !!(meta && meta.demo),
     origin: Date.now(),
     startedAt: Date.now(),
     paused: false,
@@ -795,6 +798,7 @@ function engineOpts() {
 
 async function bootEngine() {
   const name = rec.engineName;
+  if (rec.demo) { playScript(); return; }
   if (name === 'google' && !hasGoogle()) { rec.engineName = 'local'; }
   setEngineLabel();
   try {
@@ -992,7 +996,65 @@ async function finishRecording() {
   saveLecture(lec);
   paintHome();
   openBook(lec);
+  return lec;
 }
+
+/* ---------- the demo: the whole story, the same way every time ---------- */
+const wait = (ms) => new Promise(r => setTimeout(r, ms));
+
+async function playDemo() {
+  if (rec) { toast('A recording is already running.'); return; }
+  const D = await import('./demo.js');
+  // one demo lecture only: the run before makes way for this one
+  localStorage.setItem(KEY, JSON.stringify(lectures().filter(l => !l.demo)));
+  startRecording(Object.assign({}, D.META, { date: today(), demo: true }));
+}
+
+async function playScript() {
+  const D = await import('./demo.js');
+  $('#btn-engine').textContent = 'Demo';
+  $('#btn-lang').textContent = rec.lang === 'ar' ? 'AR' : 'EN';
+  $('#mic-label').innerHTML = 'Microphone \u00b7 <b>off</b>';
+  const hint = $('#rec-hint');
+  if (hint) hint.textContent = 'Demo \u2014 a lecture plays itself, the same way every time. The microphone is off.';
+  D.drive({
+    line: (t) => onLine({ text: t }),
+    rms: (v) => onRms(v),
+    wait,
+    stop: () => finishRecording(),
+    ask: (q) => demoAsk(q),
+    openBook: () => { const el = $('#open-book'); if (el && el.onclick) el.onclick(); },
+    openAnswer: (i) => openAnswer(i),
+    openSource: () => openSource()
+  }).catch((e) => toast('The demo stopped: ' + ((e && e.message) || e)));
+}
+
+/* The demo asks the lecture itself: the same retrieval as the Ask tab, without
+   waiting on a model, so the answer is the same on every machine. */
+function demoAsk(q) {
+  const lec = window.__curLec || lastLecture();
+  if (!lec) return;
+  const entry = askLecture(q);
+  logAsk(q, entry, lec);
+}
+
+$$('#play-demo, #rail-demo').forEach(b => b.addEventListener('click', (e) => {
+  e.preventDefault();
+  e.stopPropagation();
+  playDemo();
+}));
+
+/* ---------- the connection: there is nothing to lose ---------- */
+function paintNet() {
+  const el = $('#net');
+  if (!el) return;
+  const off = navigator.onLine === false;
+  el.classList.toggle('off', off);
+  el.textContent = off ? 'No internet \u00b7 still working' : 'On this device \u00b7 no internet needed';
+}
+window.addEventListener('online', paintNet);
+window.addEventListener('offline', paintNet);
+paintNet();
 
 /* ---------- book ---------- */
 function openBook(lec, opts) {
@@ -1016,6 +1078,7 @@ function openBook(lec, opts) {
 }
 
 function switchTab(which) {
+  if (!which) return;
   $$('#mtabs button, #rail button').forEach(b => b.classList.toggle('on', b.dataset.tab === which));
   const isAsk = which === 'ask';
   const narrow = window.matchMedia('(max-width: 820px)').matches;
@@ -1129,3 +1192,20 @@ function renderSources(lec) {
       '</span>' +
     '</div>';
 }
+
+/* ---------- first run: the stand never opens on an empty page ---------- */
+(async function firstRun() {
+  try {
+    if (lectures().length) return;
+    const D = await import('./demo.js');
+    const lec = D.lecture(today());
+    localStorage.setItem(KEY, JSON.stringify([lec]));
+    selLecId = lec.id;
+    paintHome();
+    nav('book', { lec: lec.id });   // over the home entry, so Back lands on the menu
+    const closed = $('#book-closed'), spread = $('#book-open');
+    if (closed) closed.style.display = 'none';
+    if (spread) spread.style.display = 'flex';
+    switchTab('expl');
+  } catch (e) {}
+})();

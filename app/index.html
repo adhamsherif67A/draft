@@ -44,6 +44,7 @@
     <div class="wrap">
       <header class="dtop dtop-slim">
         <div class="dtop-r">
+          <span class="net" id="net"></span>
           <span id="term-label">Fall 2026</span>
           <button class="theme" data-theme-btn aria-label="Switch between light and dark"><i></i><span>Light</span></button>
         </div>
@@ -51,6 +52,13 @@
       <div class="hero">
         <span class="mark" id="mark1"></span>
         <span class="word">Datum</span>
+      </div>
+      <div class="demo" id="demo-strip">
+        <div class="dt">
+          <div class="dh">Demo &middot; 40 seconds</div>
+          <p dir="auto">محاضرة كاملة بتتسجل لوحدها، والسؤال، والإجابة بمصدرها، والدفتر بيفتح على السطر نفسه. الميكروفون مقفول — بتتشغل نفس الحكاية في أي قاعة فيها زحمة.</p>
+        </div>
+        <button class="btn btn-primary" id="play-demo" type="button">شغّل الديمو</button>
       </div>
       <div class="doors" id="doors"></div>
       <div class="dfoot">
@@ -286,6 +294,7 @@
             <button data-tab="ask"><span class="n">3</span>Ask</button>
           </div>
           <div class="note">Ask anything about this lecture — the answer comes from what was said in it.</div>
+          <button class="rail-demo" id="rail-demo" type="button"><span class="tri">▶</span>Play the demo<span class="t">40 s</span></button>
           <div class="meta" id="rail-meta"></div>
           <div class="model-state" id="model-state" title="the on-device model"><i></i><span>on-device model · off</span></div>
         </aside>
@@ -400,6 +409,6 @@
   </div>
 </div>
 
-<script type="module" src="js/app.js?v=21"></script>
+<script type="module" src="js/app.js?v=22"></script>
 </body>
 </html>

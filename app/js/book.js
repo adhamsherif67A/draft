@@ -96,16 +96,26 @@ function fmtDate(d) {
   return dt.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
 }
 
-export async function ask(q, onPct) {
-  if (!idx) return null;
+/* Retrieval alone: the lines this lecture answers with, no model involved.
+   The demo asks this way so its answer is the same on every machine. */
+export function askLecture(q) {
+  if (!idx) return { q, none: true, lines: [] };
   const segs = current.segments.filter(s => s.text && s.text.trim().length > 1);
   const hits = search(idx, q, 3);
   // Nothing close enough in this lecture: say so without waking the model, so
   // it can never fill the gap with something the lecture did not say.
   if (!hits.length || hits[0].s < 0.45) {
-    return { q, none: true, best: hits[0] ? segs[hits[0].i] : null };
+    return { q, none: true, best: hits[0] ? segs[hits[0].i] : null, lines: [] };
   }
   const top = hits.filter(h => h.s >= hits[0].s * 0.45).slice(0, 2).map(h => segs[h.i]);
+  return { q, lines: top };
+}
+
+export async function ask(q, onPct) {
+  if (!idx) return null;
+  const found = askLecture(q);
+  if (found.none) return found;
+  const top = found.lines;
   try {
     // loaded on demand, so a model that cannot start can never stop the page
     const { answerFromLines } = await import('./llm.js');
