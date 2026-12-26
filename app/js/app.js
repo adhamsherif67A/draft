@@ -423,7 +423,7 @@ function paintSheets() {
         <div class="cell mono"><span class="lbl">Size</span>${Math.round(p.L)} × ${Math.round(p.H)} × ${Math.round(p.T)} mm</div>
         <div class="cell mono"><span class="lbl">Parts</span>1</div>
         <div class="cell"><span class="lbl">Checker</span>${checkCell(p)}</div>
-        <div class="cell mono ${p.exported ? '' : 'faint'}"><span class="lbl">Export</span>${p.exported ? escapeHtml(fmtDay(p.exported)) : 'never'}</div>
+        <div class="cell mono ${p.exported ? 'x-date' : 'x-never'}"><span class="lbl">Export</span>${p.exported ? escapeHtml(fmtDay(p.exported)) : 'never'}</div>
         <div class="acts">
           <button class="btn btn-sm btn-primary" data-open="${p.id}">Open</button>
           <button class="btn btn-sm" data-export="${p.id}">Export</button>

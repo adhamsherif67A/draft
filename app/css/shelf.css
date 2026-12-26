@@ -166,7 +166,7 @@ html[data-theme="dark"]{
 
 /* ---------- the register ---------- */
 .table{background:var(--s-surface);border:1px solid var(--s-line);border-radius:14px;overflow:hidden;box-shadow:var(--s-shadow-sm)}
-.thead,.trow{display:grid;grid-template-columns:minmax(0,1fr) 150px 60px 92px 104px 148px;gap:12px;align-items:center;
+.thead,.trow{display:grid;grid-template-columns:minmax(0,1fr) 160px 64px 96px 128px 184px;gap:14px;align-items:center;
   padding:11px 16px;width:100%}
 .thead{background:var(--s-surface-2);border-bottom:1px solid var(--s-line);font-size:10.5px;font-weight:600;
   color:var(--s-faint);text-transform:uppercase;letter-spacing:.06em}
@@ -178,9 +178,13 @@ html[data-theme="dark"]{
 .trow.on:hover{background:var(--s-tint)}
 .trow .nm{font-size:13.5px;font-weight:600;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .trow .sub{font-size:11px;color:var(--s-faint);margin-top:1px}
-.cell{font-size:12.5px;white-space:nowrap}
+.cell{font-size:12.5px;white-space:nowrap;min-width:0;overflow:visible}
 .cell .lbl{display:none}
-.acts{display:flex;gap:6px;justify-content:flex-end}
+.cell.x-date{color:var(--s-muted)}
+.cell.x-never{color:var(--s-faint);font-family:"IBM Plex Sans","IBM Plex Sans Arabic",system-ui,sans-serif;letter-spacing:0}
+/* the actions are their own column, behind a rule: nothing sits on the facts */
+.acts{display:flex;gap:8px;justify-content:flex-end;padding-left:16px;border-left:1px solid var(--s-line-soft);
+  min-height:30px;align-items:center}
 .empty-panel{background:var(--s-surface);border:1px dashed var(--s-line-strong);border-radius:14px;padding:24px;
   color:var(--s-muted);font-size:13px;line-height:1.6;display:flex;align-items:center;justify-content:space-between;gap:18px;flex-wrap:wrap}
 .empty-panel .ep-t{max-width:620px}
@@ -226,7 +230,8 @@ html[data-theme="dark"]{
   .trow .nm{white-space:normal}
   .trow .cell{display:inline-block;margin:6px 14px 0 0;font-size:12px}
   .trow .cell .lbl{display:inline;color:var(--s-faint);font-size:10.5px;text-transform:uppercase;letter-spacing:.05em;margin-right:5px}
-  .trow .acts{justify-content:flex-start;margin-top:10px}
+  .trow .acts{justify-content:flex-start;margin-top:11px;padding:11px 0 0;border-left:0;
+    border-top:1px solid var(--s-line-soft)}
   .inspect{grid-template-columns:1fr;gap:14px;padding-top:16px}
   .viewer{min-height:230px;padding:12px}
   .viewer svg{max-height:220px}
