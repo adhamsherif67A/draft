@@ -54,7 +54,7 @@ export function mountBook(lec) {
     $('#prob-body').innerHTML = problems.map((lines, i) => `
       <div class="problem">
         <div class="stamp">Problem ${i + 1}</div>
-        <h4>${esc(String(lines[0].text || '').replace(/^(مسألة|مساله|problem)\s*[:：]?\s*/i, '').trim())}</h4>
+        <h4>${isoText(String(lines[0].text || '').replace(/^(مسألة|مساله|problem)\s*[:：]?\s*/i, '').trim())}</h4>
         ${paragraphs(lines.slice(1).length ? lines.slice(1) : lines)}
       </div>`).join('');
   } else {
@@ -79,12 +79,24 @@ export function mountBook(lec) {
   return { lec, segs };
 }
 
+/* A Latin term and a number with its unit are one piece: "relief valve" must not
+   break in half across a line, and "150 bar" must not swap places with the
+   Arabic around it. Each run is isolated left-to-right inside the right-to-left
+   paragraph, which is what stops the number jumping in front of its own word. */
+const LTR_RUN = /([A-Za-z][A-Za-z0-9.\/%+\-]*(?:[ ][A-Za-z0-9][A-Za-z0-9.\/%+\-]*)*|\d+(?:[.,]\d+)?(?:[ ][A-Za-z][A-Za-z0-9.\/%+\-]*)?)/g;
+
+export function isoText(text) {
+  return String(text || '').split(LTR_RUN)
+    .map((part, i) => (i % 2 ? '<bdi dir="ltr" style="unicode-bidi:isolate;white-space:nowrap">' + esc(part) + '</bdi>' : esc(part)))
+    .join('');
+}
+
 function paragraphs(lines) {
   if (!lines || !lines.length) return '';
   const out = [];
   for (let i = 0; i < lines.length; i += 3) {
     const chunk = lines.slice(i, i + 3).map(l => l.text.trim()).join(' ');
-    if (chunk) out.push('<p dir="auto">' + esc(chunk) + '</p>');
+    if (chunk) out.push('<p dir="auto">' + isoText(chunk) + '</p>');
   }
   return out.join('');
 }
