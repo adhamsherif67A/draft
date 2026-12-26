@@ -1206,7 +1206,11 @@ async function chatAsk(q) {
           if (body) body.innerHTML = isoText(cut.text);
           chat.history.push({ role: 'model', parts: [{ text: cut.text }] });
           const line = cut.used.length ? near[cut.used[0] - 1] : near[0];
-          if (line) chatSource(src, lec, { text: line.text.trim(), at: line.src || mmss(line.t0) });
+          // A chip with no real time on it is worse than no chip: say the answer
+          // came from the lecture instead of printing 00:00.
+          const at = line && (line.src || (line.t0 ? mmss(line.t0) : ''));
+          if (line && at) chatSource(src, lec, { text: line.text.trim(), at });
+          else if (src) src.innerHTML = '<span class="nosrc">الإجابة من المحاضرة نفسها</span>';
           finish();
           return;
         }
