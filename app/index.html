@@ -30,7 +30,7 @@
      build what it is, and reloads once when it is not this one. Offline it does
      nothing at all, so the app still works with the connection cut. */
   (function () {
-    var BUILD = '30';
+    var BUILD = '31';
     window.__BUILD = BUILD;
     var SEEN = 'draft.reloadedFor';
     function check() {
@@ -49,9 +49,9 @@
     window.addEventListener('focus', check);
   })();
 </script>
-<link rel="stylesheet" href="css/draft.css?v=30">
-<link rel="stylesheet" href="css/ask.css?v=30">
-<link rel="stylesheet" href="css/shelf.css?v=30">
+<link rel="stylesheet" href="css/draft.css?v=31">
+<link rel="stylesheet" href="css/ask.css?v=31">
+<link rel="stylesheet" href="css/shelf.css?v=31">
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
 <link rel="manifest" href="manifest.json">
@@ -321,12 +321,12 @@
                   <input id="ask-input" dir="auto" placeholder="اسأل أي حاجة عن المحاضرة" autocomplete="off">
                   <button type="submit">اسأل</button>
                 </form>
-                <p class="ask-else">مش سؤال عن المحاضرة؟ <button type="button" class="linkish" data-go="chat">كلّمني في أي حاجة</button></p>
               </div>
               <aside class="ask-side" id="ask-side">
                 <div class="side-h"><span>Sources</span><span id="ask-side-n">1</span></div>
                 <div class="ask-src" id="ask-sources"></div>
                 <p class="side-note">Answers come from these only. Nothing outside the notebook is used.</p>
+                <button type="button" class="side-chat" data-go="chat">مش سؤال عن المحاضرة؟ كلّمني في أي حاجة <span aria-hidden="true">&rsaquo;</span></button>
               </aside>
             </div>
           </div>
@@ -527,6 +527,6 @@
   </div>
 </div>
 
-<script type="module" src="js/app.js?v=30"></script>
+<script type="module" src="js/app.js?v=31"></script>
 </body>
 </html>
