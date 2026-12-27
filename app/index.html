@@ -30,7 +30,7 @@
      build what it is, and reloads once when it is not this one. Offline it does
      nothing at all, so the app still works with the connection cut. */
   (function () {
-    var BUILD = '55';
+    var BUILD = '56';
     window.__BUILD = BUILD;
     var SEEN = 'draft.reloadedFor';
     function check() {
@@ -49,13 +49,16 @@
     window.addEventListener('focus', check);
   })();
 </script>
-<link rel="stylesheet" href="css/draft.css?v=55">
-<link rel="stylesheet" href="css/ask.css?v=55">
-<link rel="stylesheet" href="css/shelf.css?v=55">
+<link rel="stylesheet" href="css/draft.css?v=56">
+<link rel="stylesheet" href="css/ask.css?v=56">
+<link rel="stylesheet" href="css/shelf.css?v=56">
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
-<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="icon" type="image/png" sizes="32x32" href="assets/datum-favicon-32.png">
+<link rel="icon" type="image/png" sizes="48x48" href="assets/datum-favicon-48.png">
+<link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48">
+<link rel="apple-touch-icon" sizes="180x180" href="assets/datum-favicon-180.png">
 <link rel="manifest" href="manifest.json">
-<link rel="apple-touch-icon" href="assets/icon-192.png">
+
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Datum">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -75,8 +78,7 @@
         </div>
       </header>
       <div class="hero">
-        <span class="mark" id="mark1"></span>
-        <span class="word">Datum</span>
+        <img class="lockup" data-logo src="assets/logo-light.svg" alt="Datum" width="184" height="42" draggable="false">
       </div>
       <div class="demo" id="demo-strip">
         <div class="dt">
@@ -98,8 +100,7 @@
     <div class="wrap">
       <header class="dtop">
         <button class="brand" data-go="home" aria-label="Datum, home">
-          <span class="mark" id="mark6"></span>
-          <span class="word">Datum</span>
+          <img class="lockup" data-logo src="assets/logo-light.svg" alt="Datum" width="184" height="42" draggable="false">
         </button>
         <div class="dtop-r">
           <span id="term-label-2">Fall 2026</span>
@@ -133,8 +134,7 @@
     <div class="wrap">
       <header class="dtop">
         <button class="brand" data-go="home" aria-label="Datum, home">
-          <span class="mark" id="mark7"></span>
-          <span class="word">Datum</span>
+          <img class="lockup" data-logo src="assets/logo-light.svg" alt="Datum" width="184" height="42" draggable="false">
         </button>
         <div class="dtop-r">
           <span id="term-label-3">Fall 2026</span>
@@ -166,8 +166,7 @@
     <div class="wrap">
       <header class="dtop">
         <button class="brand" data-go="home" aria-label="Datum, home">
-          <span class="mark" id="mark10"></span>
-          <span class="word">Datum</span>
+          <img class="lockup" data-logo src="assets/logo-light.svg" alt="Datum" width="184" height="42" draggable="false">
         </button>
         <div class="dtop-r">
           <span>Fall 2026</span>
@@ -221,7 +220,7 @@
   <!-- ============ SETUP ============ -->
   <section class="screen" id="screen-setup">
     <header class="hdr">
-      <button class="brand" data-go="home"><span class="mark" id="mark2"></span><span class="word">Datum</span></button>
+      <button class="brand" data-go="home"><img class="lockup" data-logo src="assets/logo-light.svg" alt="Datum" width="184" height="42" draggable="false"></button>
       <div class="right"><span class="label">New lecture</span>
         <button class="theme-tgl" data-theme-btn><span class="dot"></span><span>Theme</span></button>
       </div>
@@ -258,7 +257,7 @@
   <!-- ============ RECORD ============ -->
   <section class="screen" id="screen-record">
     <header class="hdr">
-      <button class="brand" data-go="home"><span class="mark" id="mark3"></span><span class="word">Datum</span></button>
+      <button class="brand" data-go="home"><img class="lockup" data-logo src="assets/logo-light.svg" alt="Datum" width="184" height="42" draggable="false"></button>
       <div class="rec-status">
         <span class="rec-dot" id="rec-dot"></span>
         <span class="lbl" id="rec-state">Recording</span>
@@ -290,7 +289,7 @@
   <!-- ============ BOOK ============ -->
   <section class="screen" id="screen-book">
     <header class="hdr">
-      <button class="brand" data-go="home"><span class="mark" id="mark4"></span><span class="word">Datum</span></button>
+      <button class="brand" data-go="home"><img class="lockup" data-logo src="assets/logo-light.svg" alt="Datum" width="184" height="42" draggable="false"></button>
       <div class="right">
         <button class="theme-tgl" data-theme-btn><span class="dot"></span><span>Theme</span></button>
         <span class="label" id="book-hdr-label"></span>
@@ -411,7 +410,7 @@
   <!-- ============ CHAT: anything, not the lecture ============ -->
   <section class="screen" id="screen-chat">
     <header class="hdr">
-      <button class="brand" data-go="home"><span class="mark" id="mark9"></span><span class="word">Datum</span></button>
+      <button class="brand" data-go="home"><img class="lockup" data-logo src="assets/logo-light.svg" alt="Datum" width="184" height="42" draggable="false"></button>
       <div class="right">
         <button class="theme-tgl" data-theme-btn><span class="dot"></span><span>Theme</span></button>
       </div>
@@ -461,7 +460,7 @@
   <!-- ============ SETTINGS ============ -->
   <section class="screen" id="screen-set">
     <header class="hdr">
-      <button class="brand" data-go="home"><span class="mark" id="mark8"></span><span class="word">Datum</span></button>
+      <button class="brand" data-go="home"><img class="lockup" data-logo src="assets/logo-light.svg" alt="Datum" width="184" height="42" draggable="false"></button>
       <div class="right"><span class="label">Settings</span>
         <button class="theme-tgl" data-theme-btn><span class="dot"></span><span>Theme</span></button>
       </div>
@@ -494,7 +493,7 @@
   <!-- ============ DRAW ============ -->
   <section class="screen" id="screen-draw">
     <header class="hdr">
-      <button class="brand" data-go="home"><span class="mark" id="mark5"></span><span class="word">Datum</span></button>
+      <button class="brand" data-go="home"><img class="lockup" data-logo src="assets/logo-light.svg" alt="Datum" width="184" height="42" draggable="false"></button>
       <div class="right">
         <button class="theme-tgl" data-theme-btn><span class="dot"></span><span>Theme</span></button>
         <span class="label">Drawing tool</span>
@@ -599,6 +598,6 @@
   </div>
 </div>
 
-<script type="module" src="js/app.js?v=55"></script>
+<script type="module" src="js/app.js?v=56"></script>
 </body>
 </html>

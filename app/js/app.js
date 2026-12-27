@@ -11,17 +11,8 @@ const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
 
 /* ---------- logo mark ---------- */
-const MARK = `<svg viewBox="0 0 512 512" width="100%" height="100%" aria-hidden="true">
-  <rect width="512" height="512" rx="112" fill="#FFFFFF"/>
-  <rect x="1" y="1" width="510" height="510" rx="111" fill="none" stroke="#14171A" stroke-opacity=".18"/>
-  <g transform="translate(256 262) scale(1.14)">
-    <path d="M-176 -40 L0 16 L0 84 L-176 28 Z" fill="#E4551A"/>
-    <path d="M176 -40 L0 16 L0 84 L176 28 Z" fill="#B83207"/>
-    <path d="M-176 -40 L0 -96 L176 -40 L0 16 Z" fill="#14171A"/>
-    <ellipse cx="-86" cy="-36" rx="26" ry="14" fill="#F7F6F2"/>
-    <ellipse cx="86" cy="-36" rx="26" ry="14" fill="#F7F6F2"/>
-  </g>
-</svg>`;
+// The reduced mark, in its own file per theme; the crest is for 96 px and up.
+const MARK = '<img src="assets/mark.svg" data-mark alt="" width="34" height="34" draggable="false" style="width:100%;height:100%;display:block">';
 $$('.mark').forEach(el => { el.innerHTML = MARK; });
 
 /* ---------- theme ---------- */
@@ -45,6 +36,15 @@ function swapArtwork() {
   });
   document.querySelectorAll('img[data-art]').forEach((img) => {
     img.src = artPath(img.dataset.art);
+  });
+  document.querySelectorAll('img[data-mark]').forEach((img) => {
+    const want = dark ? 'assets/mark-dark.svg' : 'assets/mark.svg';
+    if (!img.src.endsWith(want.split('/').pop())) img.src = want;
+  });
+  // The finished lockup: its own file per theme, never the light one recoloured.
+  document.querySelectorAll('img[data-logo]').forEach((img) => {
+    const want = dark ? 'assets/logo-dark.svg' : 'assets/logo-light.svg';
+    if (!img.src.endsWith(want.split('/').pop())) img.src = want;
   });
 }
 function artPath(name) {
