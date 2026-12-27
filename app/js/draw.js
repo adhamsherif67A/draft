@@ -546,7 +546,7 @@ function download() {
 /* A drawing that was asked for in words arrives here: its outline came from the
    figure the model drew, its size from what was asked for. From this point it is
    the same part, the same checker and the same STL as a traced photograph. */
-export function useTracedProfile(p, size) {
+export function useTracedProfile(p, size, figure) {
   if (!p || !p.ok || !p.points || p.points.length < 4) return false;
   // The numbers the person gave are the truth. The figure the model drew decides
   // the shape, not the size: a sketch whose own proportions are off must not turn
@@ -567,6 +567,15 @@ export function useTracedProfile(p, size) {
   typedSpec = { L: size.L, H: size.H, T: size.T, n: 0, d: 0 };
   sawPhoto = true;
   savedL = 0;
+  if (figure) {
+    lastImage = figure;
+    const img = $('#draw-img');
+    if (img) img.src = figure;
+    const src = $('#draw-src');
+    if (src) src.textContent = 'Drawn from your words';
+    const drop = $('#dropzone');
+    if (drop) drop.style.display = 'none';
+  }
   recompute();
   return !refused && !!(spec && spec.profile);
 }
@@ -574,12 +583,12 @@ export function useTracedProfile(p, size) {
 /* The drawing screen loads on demand, so a part that arrives from the "ask for a
    drawing" screen waits here until the tracer is ready to take it. */
 let pendingTraced = null;
-export function queueTracedProfile(p, size) { pendingTraced = { p, size }; return true; }
+export function queueTracedProfile(p, size, figure) { pendingTraced = { p, size, figure }; return true; }
 export function applyQueuedProfile() {
   if (!pendingTraced) return false;
-  const { p, size } = pendingTraced;
+  const { p, size, figure } = pendingTraced;
   pendingTraced = null;
-  return useTracedProfile(p, size);
+  return useTracedProfile(p, size, figure);
 }
 
 export function setDrawTheme(isDark) {

@@ -193,9 +193,11 @@ async function ask() {
     last = { shape, size };
     if (!size) { note('الرسمة وصلت من غير مقاس، فمش هينفع تتحول لـ 3D. صوّرها من تاب الرسم.', 'bad'); return; }
     // Trace now, quietly, so the 3D button only appears when it can actually work.
-    const profile = await traceProfile(await svgToImage(shape));
+    const raster = await svgToImage(shape);
+    const profile = traceProfile(raster.img);
     if (profile && profile.ok && profile.points && profile.points.length >= 4) {
       last.profile = profile;
+      last.figure = raster.dataUrl;
       if (to3d) { to3d.disabled = false; to3d.hidden = false; }
       note('رسمة جاهزة. لو شكلها صح، حوّلها لـ 3D.', 'ok');
     } else {
@@ -217,7 +219,7 @@ async function makePart() {
   if (btn) btn.disabled = true;
   try {
     const { queueTracedProfile } = await import('./draw.js');
-    queueTracedProfile(last.profile, last.size);
+    queueTracedProfile(last.profile, last.size, last.figure);
     const open = document.querySelector('#ai-open');
     note('فتحتلك الجزء في تاب الرسم — المقاس اللي القايسه والـ STL هناك.', 'ok');
     if (open) { open.hidden = false; open.click(); }
@@ -252,7 +254,7 @@ function svgToImage(svgText) {
       ctx.fillRect(0, 0, c.width, c.height);
       ctx.drawImage(src, 0, 0, c.width, c.height);
       const out = new Image();
-      out.onload = () => resolve(out);
+      out.onload = () => resolve({ img: out, dataUrl: out.src });
       out.onerror = () => reject(new Error('svg-raster-failed'));
       out.src = c.toDataURL('image/png');
     };
