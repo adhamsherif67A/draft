@@ -301,16 +301,18 @@ export function parseDescription(text) {
 
   // the holes are read first and taken out of the text, so "قطر 5" there is not
   // mistaken for the part's own diameter
-  const holeRe = new RegExp('(?:خرم|خرمين|خوارم|hole|holes)[^0-9]{0,24}?(?:قطر|dia|ø|of)?\\s*' + N);
-  const holeRe2 = new RegExp(N + '\\s*(?:mm|مم)?\\s*(?:قطر\\s*)?(?:خرم|خرمين|خوارم|holes?|dia\\.?)');
-  const dHole = grab(holeRe) != null ? grab(holeRe) : grab(holeRe2);
+  const holeRe = new RegExp('(?:خرم|خرمين|خوارم|hole|holes)[^0-9,،]{0,16}?(?:قطر|dia|ø|of)?\\s*' + N);
+  const holeRe2 = new RegExp(N + '\\s*(?:mm|مم)?\\s*(?:قطر\\s*)?(?:خرم|خرمين|خوارم|holes?|dia\\.?(?!meter))');
+  const dHole = grab(holeRe2) != null ? grab(holeRe2) : grab(holeRe);
   if (dHole != null) { t = t.replace(holeRe, ' ').replace(holeRe2, ' '); }
 
   const Tbefore = grab(new RegExp('(?:سمك|thickness|thick|\\bt\\b)\\s*[=:]?\\s*' + N));
   const Tafter = grab(new RegExp(N + '\\s*(?:mm|مم)?\\s*(?:thick|thickness|سمك)'));
   const T = Tbefore != null ? Tbefore : Tafter;
-  const dRadius = grab(new RegExp('(?:نصف قطر|radius)\\s*[=:]?\\s*' + N));
-  const dOuter = grab(new RegExp('(?:قطر|diameter|dia\\.?|ø|across)\\s*[=:]?\\s*' + N));
+  const dRadius = grab(new RegExp('(?:نصف قطر|radius)[^0-9,،]{0,10}?' + N));
+  const dOuterBefore = grab(new RegExp('(?:قطر|diameter|dia\\.?|ø|across)[^0-9,،]{0,10}?' + N));
+  const dOuterAfter = grab(new RegExp(N + '\\s*(?:mm|مم)?\\s*(?:across|diameter|dia\\.?|قطر)'));
+  const dOuter = dOuterBefore != null ? dOuterBefore : dOuterAfter;
   const triple = t.match(new RegExp(N + '\\s*(?:في|by|x|×)\\s*' + N + '\\s*(?:في|by|x|×)\\s*' + N));
   const pair = t.match(new RegExp(N + '\\s*(?:في|by|x|×)\\s*' + N));
   const nWord = Object.keys(WORDS).find((w) => t.includes(w));
@@ -332,7 +334,7 @@ export function parseDescription(text) {
     else if (pair) { L = Math.round(num(pair[1])); H = Math.round(num(pair[2])); }
     else if (dOuter) { L = H = Math.round(dOuter); }
     if (!L || !H) return null;
-    if (dHole && dHole !== L && dHole !== H && dHole !== T) { d = Math.round(dHole); n = nWord ? WORDS[nWord] : 4; }
+    if (dHole && dHole !== L && dHole !== H) { d = Math.round(dHole); n = nWord ? WORDS[nWord] : 4; }
   }
   let thick = T;
   if (thick == null && triple) thick = num(triple[3]);
