@@ -30,7 +30,7 @@
      build what it is, and reloads once when it is not this one. Offline it does
      nothing at all, so the app still works with the connection cut. */
   (function () {
-    var BUILD = '43';
+    var BUILD = '44';
     window.__BUILD = BUILD;
     var SEEN = 'draft.reloadedFor';
     function check() {
@@ -49,9 +49,9 @@
     window.addEventListener('focus', check);
   })();
 </script>
-<link rel="stylesheet" href="css/draft.css?v=43">
-<link rel="stylesheet" href="css/ask.css?v=43">
-<link rel="stylesheet" href="css/shelf.css?v=43">
+<link rel="stylesheet" href="css/draft.css?v=44">
+<link rel="stylesheet" href="css/ask.css?v=44">
+<link rel="stylesheet" href="css/shelf.css?v=44">
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
 <link rel="manifest" href="manifest.json">
@@ -194,7 +194,17 @@
       <p class="ai-note" id="ai-note" dir="auto"></p>
       <div class="ai-stage">
         <div class="ai-panel">
-          <div class="ai-h"><span>Drawing</span><span id="ai-size">&mdash;</span></div>
+          <div class="ai-h">
+            <span>Drawing</span>
+            <span class="ai-dim"><span id="ai-size">&mdash;</span></span>
+          </div>
+          <div class="ai-size-edit" id="ai-size-edit" hidden>
+            <span>المقاس اللي هيتبني بيه</span>
+            <label>L <input data-dim="L" type="number" min="5" max="2000" step="1" dir="ltr"></label>
+            <label>H <input data-dim="H" type="number" min="5" max="2000" step="1" dir="ltr"></label>
+            <label>T <input data-dim="T" type="number" min="1" max="500" step="1" dir="ltr"></label>
+            <span class="ai-mm">mm</span>
+          </div>
           <div class="ai-fig" id="ai-figure" hidden></div>
           <div class="ai-empty" id="ai-empty">مفيش رسمة لسه. اكتب اللي عايزه فوق، وهيظهر هنا كشكل هندسي.</div>
         </div>
@@ -583,6 +593,6 @@
   </div>
 </div>
 
-<script type="module" src="js/app.js?v=43"></script>
+<script type="module" src="js/app.js?v=44"></script>
 </body>
 </html>

@@ -9,6 +9,7 @@ let typedSpec = null, readSpec = null, shapeOverride = null, unit = 'mm';
 let spec = { ...EXAMPLE, from: { L: 'example', H: 'example', T: 'example', n: 'example', d: 'example' } };
 let ocrWorker = null, lastImage = null, dark = false;
 let profile = null;          // { points:[[x,y]...] in px, width, height, corners }
+let vectorHoles = null;      // cut-outs in the same units as profile.points, when the part came from a figure
 let profileNote = '';        // what the reader did, in plain words
 let refused = '';            // set when the photo cannot be trusted
 let sawPhoto = false;
@@ -188,8 +189,16 @@ function makeShape(spec) {
   if (spec.profile && spec.profile.length > 2) {
     spec.profile.forEach(([x, y], i) => (i ? shape.lineTo(x, y) : shape.moveTo(x, y)));
     shape.closePath();
-    if (n > 0 && d > 0) {
-      // holes only make sense on a plain outline, so keep them off a traced profile
+    // Cut-outs that came with the outline (a plate with holes, a slotted bracket)
+    // are cut through the same extrusion. A photographed profile has none.
+    if (Array.isArray(spec.holes)) {
+      for (const h of spec.holes) {
+        if (!Array.isArray(h) || h.length < 3) continue;
+        const path = new THREE.Path();
+        h.forEach(([x, y], i) => (i ? path.lineTo(x, y) : path.moveTo(x, y)));
+        path.closePath();
+        shape.holes.push(path);
+      }
     }
     return shape;
   }
@@ -356,6 +365,7 @@ function recompute() {
     const target = known ? spec.L : (savedL || 100);
     const k = target / profile.width;
     const pts = profile.points.map(([x, y]) => [x * k, y * k]);
+    if (vectorHoles) spec.holes = vectorHoles.map((h) => h.map(([x, y]) => [x * k, y * k]));
     const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
     spec.profile = pts;
     spec.shape = 'profile';
@@ -419,6 +429,7 @@ function updateCaption() {
 const fmt = (n) => (Math.round(n * 100) / 100).toString();
 
 function loadImage(file) {
+  vectorHoles = null;
   const fr = new FileReader();
   fr.onload = () => {
     lastImage = fr.result;
@@ -583,12 +594,44 @@ export function useTracedProfile(p, size, figure) {
 /* The drawing screen loads on demand, so a part that arrives from the "ask for a
    drawing" screen waits here until the tracer is ready to take it. */
 let pendingTraced = null;
+let pendingVector = null;
 export function queueTracedProfile(p, size, figure) { pendingTraced = { p, size, figure }; return true; }
+export function queueVectorPart(v, figure) { pendingVector = { v, figure }; return true; }
 export function applyQueuedProfile() {
+  if (pendingVector) {
+    const { v, figure } = pendingVector;
+    pendingVector = null;
+    return useVectorProfile(v, figure);
+  }
   if (!pendingTraced) return false;
   const { p, size, figure } = pendingTraced;
   pendingTraced = null;
   return useTracedProfile(p, size, figure);
+}
+
+/* A part that came from a figure, with its cut-outs: the outline and the holes
+   are already in millimetres and already the size that was asked for, so it goes
+   to the same checker and the same STL without being traced from a picture. */
+export function useVectorProfile(s, figure) {
+  if (!s || !Array.isArray(s.profile) || s.profile.length < 3) return false;
+  profile = { points: s.profile, width: s.L, height: s.H, corners: s.profile.length, ok: true };
+  vectorHoles = Array.isArray(s.holes) ? s.holes : null;
+  typedSpec = { L: s.L, H: s.H, T: s.T, n: 0, d: 0 };
+  readSpec = null;
+  shapeOverride = null;
+  sawPhoto = true;
+  savedL = 0;
+  if (figure) {
+    lastImage = figure;
+    const img = $('#draw-img');
+    if (img) img.src = figure;
+    const src = $('#draw-src');
+    if (src) src.textContent = 'Drawn from your words';
+    const drop = $('#dropzone');
+    if (drop) drop.style.display = 'none';
+  }
+  recompute();
+  return !refused && !!(spec && spec.profile);
 }
 
 export function setDrawTheme(isDark) {
