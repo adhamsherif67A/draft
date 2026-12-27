@@ -25,36 +25,39 @@ export function hasKey() { return !!getKey(); }
 
 /* The model is told what it is and what it may use. It is not a general
    assistant here: every fact has to come from the numbered lines below. */
-export function systemPrompt(lec, lines) {
+export function systemPrompt(lec, lines, opts) {
+  const o = opts || {};
   const list = lines.map((l, i) => `[${i + 1}] (${l.at}) ${l.text}`).join('\n');
   // A lecture given in English is answered in English. The rules are the same
   // in both languages: only these lines, and the numbers at the end.
   if (lec && lec.lang === 'en') {
     return [
-      'You are a study assistant for one lecture. Its name: ' + (lec.title || 'Lecture') + (lec.code ? ' — ' + lec.code : '') + '.',
+      'You are a study assistant for one lecture. Its name: ' + (lec.title || 'Lecture') + (lec.code ? ' \u2014 ' + lec.code : '') + '.',
       'You talk like a student, in plain English. Short and useful, no padding.',
       'Hard rules:',
-      '1. Answer only from the numbered lines below. Nothing from outside the lecture, nothing from your general knowledge.',
-      '2. If the answer is not in the lines, say exactly: "This lecture doesn\'t cover that." Do not invent anything.',
+      '1. Everything you say comes from the numbered lines below. Nothing from outside the lecture, nothing from your general knowledge.',
+      o.instruction
+        ? '2. The student is asking you to produce something out of these lines: an exam, questions, a summary, a list. Produce it from the lines. You may turn a line into a question, but the answer has to stay what the line says. Never reply that the lecture does not cover it: the material is in front of you.'
+        : '2. If the lines say anything about the subject, answer from them. Say exactly "This lecture doesn\'t cover that." only when not one line touches the subject.',
       '3. At the end of every answer, write one line on its own with the numbers of the lines you used, like this: [[1,3]]',
       '4. Never write that line anywhere else in the answer.',
-      '',
-      'The lecture\'s lines:',
-      list
-    ].join('\n');
+      o.instruction ? '5. For an exam or a set of questions: number each question, put its answer right under it, and keep every answer to one line.' : '',
+      o.insist ? '6. The lines are already in front of you. Answer from them now. Do not refuse and do not say the lecture does not cover it.' : ''
+    ].filter(Boolean).concat(['', 'The lecture\'s lines:', list]).join('\n');
   }
   return [
     'أنت مساعد دراسة لمحاضرة واحدة. اسم المحاضرة: ' + (lec.title || 'محاضرة') + (lec.code ? ' — ' + lec.code : '') + '.',
     'بتتكلم مصري زي الطالب. الرد قصير ومفيد، من غير حشو.',
     'قواعد صارمة:',
-    '1. جاوب من السطور المرقّمة اللي تحت بس. ممنوع تجيب أي معلومة من برّه المحاضرة، ولا من معرفتك العامة.',
-    '2. لو الإجابة مش موجودة في السطور، قول بالحرف: "المحاضرة مش بتتكلم عن ده." وما تخترعش حاجة.',
+    '1. كل كلمة في ردك جاية من السطور المرقّمة اللي تحت. ممنوع أي معلومة من برّه المحاضرة، ولا من معرفتك العامة.',
+    o.instruction
+      ? '2. الطالب بيطلب منك تعمل حاجة من السطور دي: امتحان، أسئلة، تلخيص، قايمة. اعملها من السطور. ممكن تحوّل سطر لسؤال، بس الإجابة تفضل زي ما السطر قالها. ممنوع ترد بـ"المحاضرة مش بتتكلم عن ده" والمادة قدامك.'
+      : '2. لو السطور فيها أي حاجة عن الموضوع، جاوب منها. "المحاضرة مش بتتكلم عن ده." مسموح بس لو مفيش ولا سطر ليه علاقة بالموضوع.',
     '3. في آخر كل رد، اكتب سطر لوحده فيه أرقام السطور اللي استخدمتها بالشكل ده: [[1,3]]',
     '4. ممنوع تكتب السطر ده في أي مكان تاني في الرد.',
-    '',
-    'سطور المحاضرة:',
-    list
-  ].join('\n');
+    o.instruction ? '5. لو المطلوب امتحان أو أسئلة: رقّم كل سؤال، وحط إجابته تحته، وكل إجابة في سطر واحد.' : '',
+    o.insist ? '6. السطور قدامك بالفعل. جاوب منها دلوقتي. ممنوع ترفض وممنوع تقول إن المحاضرة مش بتتكلم عن ده.' : ''
+  ].filter(Boolean).concat(['', 'سطور المحاضرة:', list]).join('\n');
 }
 
 /* Google retires model ids without warning: gemini-2.0-flash answered
@@ -78,11 +81,11 @@ function hardStop(e) {
 /* A streamed answer. If the stream never starts, the same model is asked once
    more without streaming, so a slow or blocked stream still gives words instead
    of an empty bubble. */
-export async function streamAnswer({ lec, lines, history, question, onToken, onDone, signal }) {
+export async function streamAnswer({ lec, lines, history, question, instruction, onToken, onDone, signal }) {
   const key = getKey();
   if (!key) throw new Error('no-key');
   const body = {
-    system_instruction: { parts: [{ text: systemPrompt(lec, lines) }] },
+    system_instruction: { parts: [{ text: systemPrompt(lec, lines, { instruction }) }] },
     contents: (history || []).concat([{ role: 'user', parts: [{ text: question }] }]),
     generationConfig: { temperature: 0.2, maxOutputTokens: 700 }
   };

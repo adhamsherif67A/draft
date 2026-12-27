@@ -1,4 +1,4 @@
-import { chapterize, index, search, titleFrom, keywords, mmss } from './text.js';
+import { chapterize, index, search, titleFrom, keywords, mmss, tokens } from './text.js';
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => (s || '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -147,6 +147,120 @@ export function contextLines(q, k = 8) {
     if (out.length >= k) break;
   }
   return out;
+}
+
+/* A request to make something (an exam, a set of questions, a summary) is an
+   instruction, not a question about the content: it has to be answered by
+   producing the thing, never by saying the lecture does not cover it. */
+const ASK_INSTRUCTION = /(اعمل|اعملي|اعملى|اعملوا|حضر|حضّر|حضري|حضّري|جهز|جهّز|جهزي|لخص|لخّص|لخصلي|لخّصلي|اكتب|اكتبي|اقترح|امتحن|امتحني|اسالني|اسألني|حوصل|حوصّل|رتب|نظم|\b(make|create|generate|give me|write|summari[sz]e|summarise|list|prepare|build|draft|compose|quiz|exam|test me|ask me)\b)/i;
+
+export function isInstruction(q) {
+  const s = String(q || '');
+  // "اعمل ايه لو ..." is a question about what to do, not a request to build.
+  if (/(اعمل|اعملي)\s*(ايه|إيه)/.test(s)) return false;
+  return ASK_INSTRUCTION.test(s);
+}
+
+/* The lines the chat may use. A lecture is short, so the whole of it goes to the
+   model: retrieval then cannot hide the line that answers the question, and an
+   Arabic question about an English term still reaches the line that says it.
+   Only a lecture too long to send falls back to the closest lines. */
+export function lectureContext(q, cap = 600) {
+  if (!idx) return [];
+  const segs = current.segments.filter(s => s.text && s.text.trim().length > 1);
+  const pack = (arr) => {
+    const out = [];
+    const seen = new Set();
+    let chars = 0;
+    for (const l of arr) {
+      const t = (l.text || '').trim();
+      if (!t || seen.has(t)) continue;
+      seen.add(t);
+      chars += t.length;
+      if (chars > 14000) break;
+      out.push({ text: t, at: l.src || mmss(l.t0) });
+      if (out.length >= cap) break;
+    }
+    return out;
+  };
+  if (segs.length <= cap) return pack(segs);
+  const hits = search(idx, q, cap).filter(h => h.s > 0.1).map(h => segs[h.i]);
+  return pack(hits.concat(segs.slice(0, 6)));
+}
+
+/* Blank the most specific term in a line: the English term if there is one,
+   otherwise the longest Arabic word. The answer is that term, so the answer is
+   exactly what the lecture said, never a guess. */
+function cloze(text) {
+  const s = String(text || '');
+  const m = s.match(/[A-Za-z][A-Za-z0-9.\/%+\- ]{2,}/);
+  let term = m ? m[0].trim() : '';
+  if (!term || term.length < 3) {
+    const words = s.match(/[\u0600-\u06FF]{4,}/g) || [];
+    term = words.slice().sort((a, b) => b.length - a.length)[0] || '';
+  }
+  if (!term || term.length < 3) return null;
+  const i = s.indexOf(term);
+  if (i < 0) return null;
+  return { q: (s.slice(0, i) + '……' + s.slice(i + term.length)).replace(/\s+/g, ' ').trim(), a: term, line: s.trim() };
+}
+
+/* The answer when no model is reachable: built out of the lecture's own lines,
+   so it can be dull but it cannot be wrong. */
+export function buildFromLecture(q, lines, opts) {
+  const o = opts || {};
+  const en = !!o.en;
+  const pool = (lines || []).filter(l => l && l.text && l.text.trim().length > 12);
+  const wantExam = /(امتحان|امتحن|اسئلة|أسئلة|اسألني|أسالني|سؤال|كويز|quiz|exam|questions?|test)/i.test(String(q || ''));
+  const wantSum = /(لخص|لخّص|تلخيص|ملخص|summary|summari[sz]e|خلاصة)/i.test(String(q || ''));
+  if (wantExam) {
+    const picks = [];
+    for (const l of pool) {
+      const c = cloze(l.text);
+      if (c) picks.push({ ...c, at: l.at });
+      if (picks.length >= 5) break;
+    }
+    if (picks.length >= 3) {
+      const text = picks.map((p, i) => {
+        const qn = (en ? 'Q' : 'س') + (i + 1) + ': ';
+        const an = (en ? 'A' : 'ج') + (i + 1) + ': ';
+        if (i % 2 === 0) {
+          return qn + (en ? 'What did the lecture say about "' : 'ايه اللي المحاضرة قالته عن «') + p.a +
+            (en ? '"?' : '»؟') + '\n' + an + p.line;
+        }
+        return qn + (en ? 'Fill the gap: ' : 'كمّل: ') + p.q + '\n' + an + p.a;
+      }).join('\n');
+      return { text, line: { text: picks[0].line, at: picks[0].at } };
+    }
+  }
+  if (wantSum && pool.length) {
+    const n = pool.length;
+    const picks = [pool[0], pool[Math.floor(n / 2)], pool[n - 1]].filter((x, i, arr) => arr.indexOf(x) === i);
+    return { text: picks.map(p => p.text.trim()).join(' '), line: { text: picks[0].text.trim(), at: picks[0].at } };
+  }
+  // "What is this lecture about?" carries no content words of its own: the
+  // answer is the lecture's opening and its closing line.
+  if (!tokens(q).length && pool.length) {
+    const picks = [pool[0], pool[pool.length - 1]].filter((x, i, arr) => arr.indexOf(x) === i);
+    return { text: picks.map(p => p.text.trim()).join(' '), line: { text: picks[0].text.trim(), at: picks[0].at } };
+  }
+  const found = askLecture(q);
+  if (!found.none && found.lines.length) {
+    const first = found.lines[0];
+    return {
+      text: found.lines.map(l => l.text.trim()).join(' '),
+      line: { text: first.text.trim(), at: first.src || mmss(first.t0) }
+    };
+  }
+  if (o.instruction && pool.length) {
+    const last = pool[pool.length - 1];
+    return { text: last.text.trim(), line: { text: last.text.trim(), at: last.at } };
+  }
+  return { text: en ? 'This lecture doesn\'t cover that.' : 'المحاضرة مش بتتكلم عن ده.', line: null };
+}
+
+export function localAnswer(q, lines, opts) {
+  return buildFromLecture(q, lines, opts);
 }
 
 export async function ask(q, onPct) {

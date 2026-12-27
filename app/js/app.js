@@ -1,5 +1,5 @@
 import { createEngine, hasGoogle, warmLocal } from './stt.js';
-import { mountBook, ask, askLecture, renderAsk, contextLines, isoText } from './book.js';
+import { mountBook, ask, askLecture, renderAsk, contextLines, isoText, isInstruction, lectureContext, localAnswer } from './book.js';
 import { hasKey, getKey, setKey, clearKey, keyTail, streamAnswer, streamGeneral, splitCitation, checkKey, systemPrompt } from './gemini.js';
 import { askProxy, LIMITS } from './proxy.js';
 import { prepare, fileKind } from './attach.js';
@@ -1338,6 +1338,11 @@ function chatSource(box, lec, line) {
   box.appendChild(b);
 }
 
+/* The refusal the model is allowed to write, and the one thing the app must
+   never show: a denial while the lecture's own lines are in its hand. */
+const REFUSAL_RE = /(المحاضرة مش بتتكلم عن ده|This lecture doesn't cover that)/i;
+function isRefusal(t) { return REFUSAL_RE.test(String(t || '')); }
+
 async function chatAsk(q) {
   const lec = chat.lec || window.__curLec || lastLecture();
   if (!lec || !q || chat.busy) return;
@@ -1358,72 +1363,92 @@ async function chatAsk(q) {
   a && a.classList.add('streaming');
 
   const finish = () => { chat.busy = false; if (btn) btn.disabled = false; a && a.classList.remove('streaming'); };
+  const say = (t) => { if (body) body.innerHTML = isoText(t); };
+  // The line under an answer only ever carries a line that exists. No label
+  // without one: an empty "from the lecture" box is worse than no box.
+  const keepSrc = (line) => {
+    if (line && line.at && line.text) { chatSource(src, lec, { text: String(line.text).trim(), at: line.at }); return; }
+    if (src) src.innerHTML = '';
+  };
+  const note = (t) => {
+    if (!src) return;
+    const n = document.createElement('span');
+    n.className = 'nosrc';
+    n.setAttribute('dir', 'auto');
+    n.textContent = t;
+    n.style.display = 'block';
+    n.style.marginTop = '6px';
+    src.appendChild(n);
+  };
 
-  // No key: ask the proxy the same lecture-only question, so a visitor gets a
-  // written answer. If the proxy is not there, fall back to the lecture's own
-  // lines, which is what keeps this tab working with the connection cut.
-  if (!hasKey()) {
-    const near = contextLines(q, 8);
-    if (near.length) {
-      let proxyDown = '';
-      try {
-        const r = await askProxy({
-          system: systemPrompt(lec, near),
-          question: q,
-          temperature: 0.2,
-          maxOutputTokens: 700,
-          timeoutMs: 7000
-        });
-        if (r && r.ok && r.text) {
-          const cut = splitCitation(r.text);
-          if (body) body.innerHTML = isoText(cut.text);
-          chat.history.push({ role: 'model', parts: [{ text: cut.text }] });
-          const numbers = (r.used && r.used.length) ? r.used : cut.used;
-          const cited = numbers.length ? near[numbers[0] - 1] : null;
-          const line = cited || bestLine(near, cut.text);
-          if (line && line.at) chatSource(src, lec, { text: line.text.trim(), at: line.at });
-          else if (src) src.innerHTML = '<span class="nosrc">الإجابة من المحاضرة نفسها</span>';
-          finish();
-          return;
-        }
-        proxyDown = lecEn(lec)
-          ? 'The network is not answering — this is the lecture\'s own lines.'
-          : 'الشبكة مش بترد — الإجابة من سطور المحاضرة';
-      } catch (e) {
-        const why = String((e && e.message) || e);
-        proxyDown = why === 'proxy-timeout'
-          ? (lecEn(lec) ? 'The network is not answering — this is the lecture\'s own lines.' : 'الشبكة مش بترد — الإجابة من سطور المحاضرة')
-          : (lecEn(lec) ? 'No connection — this is the lecture\'s own lines.' : 'مفيش اتصال — الإجابة من سطور المحاضرة');
-      }
-      // Whatever the proxy did, this tab still answers from the lecture itself.
-      const entry = askLecture(q);
-      const lines = (entry && entry.lines) || [];
-      if (body) body.innerHTML = entry && entry.none
-        ? isoText(lecEn(lec) ? 'This lecture doesn\'t cover that.' : 'المحاضرة مش بتتكلم عن ده.')
-        : isoText(lines.map(l => l.text.trim()).join(' '));
-      chat.history.push({ role: 'model', parts: [{ text: body ? body.textContent : '' }] });
-      const firstLine = lines[0] && (lines[0].at || lines[0].src || (lines[0].t0 != null ? mmss(lines[0].t0) : ''));
-      if (lines[0] && firstLine) chatSource(src, lec, { text: lines[0].text.trim(), at: firstLine });
-      if (src && proxyDown) {
-        const note = document.createElement('span');
-        note.className = 'nosrc';
-        note.setAttribute('dir', 'rtl');
-        note.textContent = proxyDown;
-        note.style.display = 'block';
-        note.style.marginTop = '6px';
-        src.appendChild(note);
-      }
-      finish();
-      return;
-    }
-  }
+  const en = lecEn(lec);
+  const instruction = isInstruction(q);
+  // A lecture is short, so the whole of it goes to the model: retrieval can no
+  // longer hide the line that answers the question.
+  const near = lectureContext(q);
 
-  const lines = contextLines(q, 8);
-  if (!lines.length) {
-    if (body) body.innerHTML = isoText(lecEn(lec) ? 'This lecture doesn\'t cover that.' : 'المحاضرة مش بتتكلم عن ده.');
+  if (!near.length) {
+    say(en ? 'Nothing was captured for this lecture, so there is nothing to answer from.'
+           : 'المحاضرة دي مفيهاش سطور متسجلة، فمفيش حاجة أجاوب منها.');
     finish();
     return;
   }
+
+  // No key: the proxy answers, and if it will not, the lecture answers itself.
+  if (!hasKey()) {
+    let down = '';
+    try {
+      let r = await askProxy({
+        system: systemPrompt(lec, near, { instruction }),
+        question: q,
+        temperature: 0.2,
+        maxOutputTokens: 900,
+        timeoutMs: 12000
+      });
+      let cut = (r && r.ok && r.text) ? splitCitation(r.text) : null;
+      // A denial while the lines are in front of the model is not an answer:
+      // ask once more, plainly, and then answer from the lines ourselves.
+      if (!cut || isRefusal(cut.text)) {
+        const r2 = await askProxy({
+          system: systemPrompt(lec, near, { instruction, insist: true }),
+          question: q,
+          temperature: 0.1,
+          maxOutputTokens: 900,
+          timeoutMs: 12000
+        });
+        if (r2 && r2.ok && r2.text) {
+          const c2 = splitCitation(r2.text);
+          if (!isRefusal(c2.text)) { cut = c2; r = r2; }
+        }
+      }
+      if (cut && cut.text && !isRefusal(cut.text)) {
+        say(cut.text);
+        chat.history.push({ role: 'model', parts: [{ text: cut.text }] });
+        const numbers = (r.used && r.used.length) ? r.used : cut.used;
+        const cited = numbers.length ? near[numbers[0] - 1] : null;
+        keepSrc(cited || bestLine(near, cut.text));
+        finish();
+        return;
+      }
+      down = en
+        ? 'The model would not answer from the lines, so this is the lecture itself.'
+        : 'الموديل مردّش من السطور، فدي سطور المحاضرة نفسها.';
+    } catch (e) {
+      const why = String((e && e.message) || e);
+      down = why === 'proxy-timeout'
+        ? (en ? 'The network is not answering, so this is the lecture itself.' : 'الشبكة مش بترد، فدي سطور المحاضرة نفسها.')
+        : (en ? 'No connection, so this is the lecture itself.' : 'مفيش اتصال، فدي سطور المحاضرة نفسها.');
+    }
+    // Whatever the network did, this tab still answers from the lecture itself.
+    const local = localAnswer(q, near, { instruction, en });
+    say(local.text);
+    chat.history.push({ role: 'model', parts: [{ text: local.text }] });
+    keepSrc(local.line);
+    if (down) note(down);
+    finish();
+    return;
+  }
+
   let acc = '';
   const paint = () => {
     if (!body) return;
@@ -1432,17 +1457,24 @@ async function chatAsk(q) {
   };
   try {
     await streamAnswer({
-      lec, lines,
+      lec, lines: near,
       history: chat.history.slice(0, -1),
       question: q,
+      instruction,
       onToken: (t) => { acc += t; paint(); }
     });
-    const { text, used } = splitCitation(acc);
-    if (body) body.innerHTML = isoText(text || (lecEn(lec) ? 'No answer came back. Ask again.' : 'مفيش رد. جرّب تسأل تاني.'));
-    chat.history.push({ role: 'model', parts: [{ text: text }] });
-    const line = used.length ? lines[used[0] - 1] : bestLine(lines, text);
-    if (line && line.at && !/المحاضرة مش بتتكلم عن ده/.test(text)) chatSource(src, lec, line);
-    else if (src) src.innerHTML = '<span class="nosrc">الإجابة من المحاضرة نفسها</span>';
+    let { text, used } = splitCitation(acc);
+    if (isRefusal(text)) {
+      // Same rule as the proxy path: never a denial with the lines in hand.
+      const local = localAnswer(q, near, { instruction, en });
+      text = local.text;
+      say(text);
+      keepSrc(local.line);
+    } else {
+      say(text || (en ? 'No answer came back. Ask again.' : 'مفيش رد. جرّب تسأل تاني.'));
+      keepSrc(used.length ? near[used[0] - 1] : bestLine(near, text));
+    }
+    chat.history.push({ role: 'model', parts: [{ text }] });
   } catch (e) {
     const why = String((e && e.message) || e);
     if (body) {

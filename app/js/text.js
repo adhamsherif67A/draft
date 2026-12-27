@@ -22,7 +22,12 @@ over same some there through under until up very what when where which while who
 `.split(/\s+/).filter(Boolean));
 
 function stem(w) {
-  if (/[\u0600-\u06FF]/.test(w)) return w;
+  if (/[\u0600-\u06FF]/.test(w)) {
+    // Arabic takes its article on the front of the word: الضغط and ضغط are the
+    // same word for search. Nothing else is stripped, so nothing is guessed.
+    if (w.length > 4 && w.startsWith('ال')) return w.slice(2);
+    return w;
+  }
   if (w.length < 4) return w;
   if (/(ss|us|is)$/.test(w)) return w;
   if (/ies$/.test(w)) return w.slice(0, -3) + 'y';
@@ -33,9 +38,14 @@ function stem(w) {
   return w;
 }
 
+/* Words that name the thing being asked about rather than anything inside it.
+   "What does the lecture say about solar power" must not match a line just
+   because that line contains the word "lecture". */
+const GENERIC = new Set(('المحاضره محاضره محاضرة محاضرات lecture lectures الدرس الكورس').split(/\s+/).filter(Boolean));
+
 export function tokens(s) {
   const t = norm(s).replace(/[^\p{L}\p{N}\s]/gu, ' ');
-  return t.split(/\s+/).filter(w => w.length > 1 && !STOP.has(w)).map(stem);
+  return t.split(/\s+/).filter(w => w.length > 1 && !STOP.has(w) && !GENERIC.has(w)).map(stem);
 }
 
 /* ---------------- BM25 over transcript lines ---------------- */
