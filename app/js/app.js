@@ -43,7 +43,7 @@ function swapArtwork() {
   });
   // The finished lockup: its own file per theme, never the light one recoloured.
   document.querySelectorAll('img[data-logo]').forEach((img) => {
-    const want = dark ? 'assets/logo-dark.svg' : 'assets/logo-light.svg';
+    const want = dark ? 'assets/lockup-stacked-cut-dark.svg' : 'assets/lockup-stacked-cut.svg';
     if (!img.src.endsWith(want.split('/').pop())) img.src = want;
   });
 }
