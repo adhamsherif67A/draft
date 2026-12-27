@@ -174,7 +174,7 @@ html[data-theme="dark"] #page-ask .chat-quick button{background:rgba(255,255,255
 /* the chat and its sources sit side by side; the panel is no longer an overlay */
 #page-ask{display:none}
 #page-ask{margin-top:clamp(20px,3.4vh,40px);border-top:1px solid var(--rule);padding-top:clamp(22px,3.4vw,44px);
-  padding-bottom:clamp(60px,46vh,420px);display:grid;grid-template-columns:minmax(0,1fr) clamp(230px,24vw,310px);
+  display:grid;grid-template-columns:minmax(0,1fr) clamp(230px,24vw,310px);
   column-gap:clamp(20px,3vw,44px);align-items:start}
 #page-ask .run,#page-ask .chap,#page-ask h3,#page-ask .ask-lede{grid-column:1/-1}
 #page-ask .ask{grid-column:1;max-width:none}
@@ -286,7 +286,7 @@ html[data-theme="dark"] #screen-chat .ask-form button{background:var(--ink);colo
    read as a seam straight through it. In dark the column and the side panel are
    the same surface, separated by a soft step rather than a drawn line. */
 html[data-theme="dark"] #page-ask{background:var(--paper)}
-html[data-theme="dark"] .spread:has(#page-ask.on-page)::after{display:none}
+.spread.ask-on::after{display:none}
 html[data-theme="dark"] #page-ask .side-h{border-bottom-color:rgba(232,234,230,.10)}
 html[data-theme="dark"] #page-ask .src{background:rgba(255,255,255,.035);border-color:rgba(232,234,230,.14)}
 html[data-theme="dark"] #page-ask .src.used{border-color:var(--accent);background:rgba(255,255,255,.05)}
@@ -296,6 +296,3 @@ html[data-theme="dark"] #page-ask .srcline .chip{border-color:rgba(232,234,230,.
 html[data-theme="dark"] #page-ask .ask-form input{background:rgba(255,255,255,.05);border-color:rgba(232,234,230,.16);color:var(--ink)}
 html[data-theme="dark"] #page-ask .ask-form input::placeholder{color:rgba(232,234,230,.42)}
 html[data-theme="dark"] #page-ask .ask-form button{background:var(--accent);color:#0B0B0C}
-/* the ask page is the last thing on the screen: it needs room below it so the
-   whole page can be brought to the top instead of being read through a slice */
-#page-ask{padding-bottom:clamp(60px,46vh,420px)}

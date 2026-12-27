@@ -1116,11 +1116,20 @@ function switchTab(which) {
   $$('#mtabs button, #rail button').forEach(b => b.classList.toggle('on', b.dataset.tab === which));
   const isAsk = which === 'ask';
   const narrow = window.matchMedia('(max-width: 820px)').matches;
+  // The spread draws a centre rule between its two pages. The ask section spans
+  // both pages, so that rule would cut straight through it: it comes off while
+  // ask is showing, in either theme.
+  $$('.spread').forEach((sp) => sp.classList.toggle('ask-on', isAsk));
   $('#page-ask').style.display = isAsk ? 'grid' : 'none';
   if (isAsk) {
-    $('#page-expl').classList.add('hide-sm');
-    $('#page-prob').classList.add('hide-sm');
+    // Ask is its own section: the two book pages above it come off the screen
+    // while it is open, at every width, so nothing is sliced at the top and the
+    // section is one clean column.
+    $('#page-expl').style.display = 'none';
+    $('#page-prob').style.display = 'none';
   } else {
+    $('#page-expl').style.display = '';
+    $('#page-prob').style.display = '';
     $('#page-expl').classList.toggle('hide-sm', narrow && which !== 'expl');
     $('#page-prob').classList.toggle('hide-sm', narrow && which !== 'prob');
   }
