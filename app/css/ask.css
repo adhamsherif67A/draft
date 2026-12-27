@@ -144,6 +144,9 @@ html[data-theme="dark"] #page-ask .asked-row{background:rgba(255,255,255,.03)}
   margin:0 0 18px;padding:2px 2px 2px 0}
 #page-ask .chat-log:empty{display:none}
 #page-ask .msg .who{font-size:8.5px;letter-spacing:.2em;text-transform:uppercase;color:var(--faint);margin:0 0 7px}
+#page-ask .msg .bubble .aline{margin:0 0 7px}
+#page-ask .msg .bubble .aline:last-child{margin-bottom:0}
+#page-ask .msg .bubble .qn{font-variant-numeric:tabular-nums;font-weight:600;margin-left:.45em}
 #page-ask .msg .bubble{font-size:16px;line-height:1.78;color:var(--ink);white-space:pre-wrap;max-width:66ch;
   font-family:"IBM Plex Sans Arabic","IBM Plex Sans",sans-serif}
 #page-ask .msg.me .bubble{color:var(--ink);font-weight:500}

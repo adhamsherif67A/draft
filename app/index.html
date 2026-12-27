@@ -30,7 +30,7 @@
      build what it is, and reloads once when it is not this one. Offline it does
      nothing at all, so the app still works with the connection cut. */
   (function () {
-    var BUILD = '58';
+    var BUILD = '59';
     window.__BUILD = BUILD;
     var SEEN = 'draft.reloadedFor';
     function check() {
@@ -49,9 +49,9 @@
     window.addEventListener('focus', check);
   })();
 </script>
-<link rel="stylesheet" href="css/draft.css?v=58">
-<link rel="stylesheet" href="css/ask.css?v=58">
-<link rel="stylesheet" href="css/shelf.css?v=58">
+<link rel="stylesheet" href="css/draft.css?v=59">
+<link rel="stylesheet" href="css/ask.css?v=59">
+<link rel="stylesheet" href="css/shelf.css?v=59">
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
 <link rel="icon" type="image/png" sizes="32x32" href="assets/datum-favicon-32.png">
 <link rel="icon" type="image/png" sizes="48x48" href="assets/datum-favicon-48.png">
@@ -377,7 +377,7 @@
                 </form>
               </div>
               <aside class="ask-side" id="ask-side">
-                <div class="side-h"><span>Sources</span><span id="ask-side-n">1</span></div>
+                <div class="side-h"><span>Notebook</span><span id="ask-side-n">1</span></div>
                 <div class="ask-src" id="ask-sources"></div>
                 <div class="asked" id="ask-asked" hidden>
                   <div class="side-h"><span>Kept questions</span><span id="ask-asked-n">0</span></div>
@@ -598,6 +598,6 @@
   </div>
 </div>
 
-<script type="module" src="js/app.js?v=58"></script>
+<script type="module" src="js/app.js?v=59"></script>
 </body>
 </html>

@@ -1340,6 +1340,24 @@ function chatSource(box, lec, line) {
 
 /* The refusal the model is allowed to write, and the one thing the app must
    never show: a denial while the lecture's own lines are in its hand. */
+/* An answer is read line by line. Each line is its own paragraph, in the
+   direction its own words ask for, so an Arabic sentence that carries a Latin
+   term keeps its order and a numbered item keeps its number at its own start. */
+function chatHtml(text) {
+  const lines = String(text || '').split(/\n+/).map(s => s.trim()).filter(Boolean);
+  if (!lines.length) return '';
+  return lines.map((line) => {
+    const m = line.match(/^([\d\u0660-\u0669]+)([.)\-])\s*/);
+    const head = m ? '<span class="qn" dir="ltr">' + m[1] + m[2] + '</span>' : '';
+    const rest = m ? line.slice(m[0].length) : line;
+    // The line's own first strong letter decides its direction, so a line that
+    // happens to carry several Latin terms stays an Arabic line.
+    const first = (rest.match(/[A-Za-z]|[\u0600-\u06FF]/) || [''])[0];
+    const dir = /[\u0600-\u06FF]/.test(first) ? 'rtl' : 'ltr';
+    return '<p class="aline" dir="' + dir + '">' + head + escapeHtml(rest) + '</p>';
+  }).join('');
+}
+
 const REFUSAL_RE = /(المحاضرة مش بتتكلم عن ده|This lecture doesn't cover that)/i;
 function isRefusal(t) { return REFUSAL_RE.test(String(t || '')); }
 
@@ -1363,7 +1381,7 @@ async function chatAsk(q) {
   a && a.classList.add('streaming');
 
   const finish = () => { chat.busy = false; if (btn) btn.disabled = false; a && a.classList.remove('streaming'); };
-  const say = (t) => { if (body) body.innerHTML = isoText(t); };
+  const say = (t) => { if (body) body.innerHTML = chatHtml(t); };
   // The line under an answer only ever carries a line that exists. No label
   // without one: an empty "from the lecture" box is worse than no box.
   const keepSrc = (line) => {
