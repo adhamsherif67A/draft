@@ -1145,6 +1145,8 @@ const ASK_COPY = {
     hint: 'جرّب واحد من دول',
     note: 'Answers come from these only. Nothing outside the notebook is used.',
     side: 'مش سؤال عن المحاضرة؟ كلّمني في أي حاجة',
+    clearAsked: 'امسح الأسئلة',
+    clearDone: 'الأسئلة اتمسحت.',
     whoMe: 'إنت',
     whoLec: 'المحاضرة',
     open: 'افتح الدفتر على السطر',
@@ -1162,6 +1164,8 @@ const ASK_COPY = {
     hint: 'Try one of these',
     note: 'Answers come from these only. Nothing outside the notebook is used.',
     side: 'Not about this lecture? Talk to me about anything',
+    clearAsked: 'Clear these',
+    clearDone: 'The kept questions are gone.',
     whoMe: 'You',
     whoLec: 'Lecture',
     open: 'Open the notebook at this line',
@@ -1192,6 +1196,74 @@ function paintAskCopy(lec) {
   if (note) note.textContent = c.note;
   const side = document.querySelector('#ask-side .side-chat');
   if (side) side.innerHTML = escapeHtml(c.side) + ' <span aria-hidden="true">&rsaquo;</span>';
+  const clear = $('#ask-asked-clear');
+  if (clear) clear.textContent = c.clearAsked;
+}
+
+/* ---------- the questions he asked, kept for the night before the exam ----------
+   Every question that got an answer is kept with that answer and the line it
+   came from, per lecture, on this laptop. It works with no connection because
+   it is only ever read back from here. */
+const ASKED_KEY = 'draft.asked';
+
+function askedAll() {
+  try { const v = JSON.parse(localStorage.getItem(ASKED_KEY) || '{}'); return (v && typeof v === 'object') ? v : {}; }
+  catch (e) { return {}; }
+}
+function askedFor(lec) {
+  const all = askedAll();
+  return (lec && Array.isArray(all[lec.id])) ? all[lec.id] : [];
+}
+function keepAsked(lec, rec) {
+  if (!lec || !rec || !rec.q) return;
+  const all = askedAll();
+  const list = Array.isArray(all[lec.id]) ? all[lec.id] : [];
+  const i = list.findIndex(x => x && x.q === rec.q);
+  if (i >= 0) list.splice(i, 1);
+  list.unshift({
+    q: String(rec.q).slice(0, 300),
+    a: String(rec.a || '').slice(0, 600),
+    at: String(rec.at || ''),
+    line: String(rec.line || '').slice(0, 400),
+    ts: Date.now()
+  });
+  all[lec.id] = list.slice(0, 40);
+  try { localStorage.setItem(ASKED_KEY, JSON.stringify(all)); } catch (e) {}
+  paintAsked(lec);
+}
+function paintAsked(lec) {
+  const box = $('#ask-asked');
+  if (!box) return;
+  const list = askedFor(lec);
+  const n = $('#ask-asked-n');
+  if (n) n.textContent = String(list.length);
+  box.hidden = !list.length;
+  const host = $('#ask-asked-list');
+  if (!host) return;
+  host.innerHTML = list.slice(0, 8).map((x, i) =>
+    '<button type="button" class="asked-row" data-asked="' + i + '">' +
+      '<span class="q" dir="auto">' + escapeHtml(x.q) + '</span>' +
+      (x.at ? '<span class="m" dir="ltr">REC ' + escapeHtml(x.at) + '</span>' : '') +
+      (x.a ? '<span class="a" dir="auto">' + escapeHtml(x.a.length > 110 ? x.a.slice(0, 110) + '…' : x.a) + '</span>' : '') +
+    '</button>').join('');
+  host.querySelectorAll('[data-asked]').forEach((b) => {
+    b.addEventListener('click', () => {
+      const x = list[Number(b.dataset.asked)];
+      if (!x) return;
+      if (x.line) showLineInBook(lec, x.line);
+      const input = $('#ask-input');
+      if (input && !x.line) { input.value = x.q; input.focus(); }
+    });
+  });
+}
+
+/* The answer that just landed is the one worth keeping. */
+function rememberLast(lec) {
+  const b = document.querySelector('#chat-log .msg.bot:last-child .bubble');
+  const a = b ? (b.innerText || '').trim() : '';
+  if (!a || !chat.lastQ) return;
+  const line = chat.lastLine || {};
+  keepAsked(lec, { q: chat.lastQ, a, at: line.at, line: line.text });
 }
 
 function chatReset(lec) {
@@ -1204,6 +1276,7 @@ function chatReset(lec) {
   const empty = $('#chat-empty');
   if (empty) empty.style.display = '';
   paintAskCopy(lec);
+  paintAsked(lec);
   paintKeynote();
 }
 
@@ -1250,6 +1323,8 @@ async function chatAsk(q) {
   const lec = chat.lec || window.__curLec || lastLecture();
   if (!lec || !q || chat.busy) return;
   chat.busy = true;
+  chat.lastQ = q;
+  chat.lastLine = null;
   const empty = $('#chat-empty'); if (empty) empty.style.display = 'none';
   const btn = $('#ask-form button'); if (btn) btn.disabled = true;
   const input = $('#ask-input'); if (input) input.value = '';
@@ -1380,7 +1455,7 @@ $('#ask-form').addEventListener('submit', (e) => {
     toast('المفتاح اتحفظ على اللابتوب ده.');
     return;
   }
-  chatAsk(q);
+  chatAsk(q).then(() => rememberLast(chat.lec));
 });
 
 $('#chat-quick').addEventListener('click', (e) => {
@@ -1391,7 +1466,17 @@ $('#chat-quick').addEventListener('click', (e) => {
     const line = chat.lastLine || (contextLines('', 1)[0] || null);
     if (line) q = 'فسّر السطر ده من المحاضرة: «' + line.text + '»';
   }
-  chatAsk(q);
+  chatAsk(q).then(() => rememberLast(chat.lec));
+});
+
+$('#ask-asked-clear').addEventListener('click', () => {
+  const lec = chat.lec;
+  if (!lec) return;
+  const all = askedAll();
+  delete all[lec.id];
+  try { localStorage.setItem(ASKED_KEY, JSON.stringify(all)); } catch (e) {}
+  paintAsked(lec);
+  toast(askCopy(lec).clearDone);
 });
 
 /* ---------- settings: the key ---------- */
