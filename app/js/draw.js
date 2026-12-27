@@ -543,6 +543,45 @@ function download() {
   }
 }
 
+/* A drawing that was asked for in words arrives here: its outline came from the
+   figure the model drew, its size from what was asked for. From this point it is
+   the same part, the same checker and the same STL as a traced photograph. */
+export function useTracedProfile(p, size) {
+  if (!p || !p.ok || !p.points || p.points.length < 4) return false;
+  // The numbers the person gave are the truth. The figure the model drew decides
+  // the shape, not the size: a sketch whose own proportions are off must not turn
+  // into a part at the wrong size, so the outline is fitted to the size asked for
+  // and the checker then measures it back against that.
+  const pts = p.points || [];
+  const xs = pts.map(q => q[0]), ys = pts.map(q => q[1]);
+  const x0 = Math.min(...xs), y0 = Math.min(...ys);
+  const bw = Math.max(...xs) - x0, bh = Math.max(...ys) - y0;
+  if (size && size.L > 0 && size.H > 0 && bw > 1 && bh > 1) {
+    const kx = size.L / bw, ky = size.H / bh;
+    profile = { ...p, points: pts.map(([x, y]) => [(x - x0) * kx, (y - y0) * ky]), width: size.L, height: size.H };
+  } else {
+    profile = p;
+  }
+  shapeOverride = null;
+  readSpec = null;
+  typedSpec = { L: size.L, H: size.H, T: size.T, n: 0, d: 0 };
+  sawPhoto = true;
+  savedL = 0;
+  recompute();
+  return !refused && !!(spec && spec.profile);
+}
+
+/* The drawing screen loads on demand, so a part that arrives from the "ask for a
+   drawing" screen waits here until the tracer is ready to take it. */
+let pendingTraced = null;
+export function queueTracedProfile(p, size) { pendingTraced = { p, size }; return true; }
+export function applyQueuedProfile() {
+  if (!pendingTraced) return false;
+  const { p, size } = pendingTraced;
+  pendingTraced = null;
+  return useTracedProfile(p, size);
+}
+
 export function setDrawTheme(isDark) {
   dark = isDark;
   if (mesh) {

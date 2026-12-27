@@ -550,3 +550,30 @@ html[data-theme="dark"] .theme-tgl .dot::after{opacity:0}
 
 /* Shown in the model panel when the browser cannot make a WebGL context. */
 .gl-off{padding:18px 20px;font-size:12px;line-height:1.5;color:var(--muted);max-width:46ch}
+
+/* ---------- a drawing asked for in words ---------- */
+#screen-drawai .ai-lab{display:block;font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin:0 0 10px}
+#screen-drawai .ai-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+#screen-drawai .ai-row input{flex:1 1 320px;min-width:0;font:inherit;font-size:15px;padding:14px 16px;
+  border:1px solid var(--rule);border-radius:4px;background:var(--paper);color:var(--ink)}
+#screen-drawai .ai-note{min-height:20px;margin:12px 0 0;font-size:12.5px;color:var(--muted)}
+#screen-drawai .ai-note.bad{color:#b3261e}
+#screen-drawai .ai-note.ok{color:var(--ink)}
+#screen-drawai .ai-stage{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:22px;margin:16px 0 40px;align-items:start}
+#screen-drawai .ai-panel{background:var(--paper);border:1px solid var(--rule);border-radius:6px;min-height:360px}
+#screen-drawai .ai-h{display:flex;justify-content:space-between;font-size:9px;letter-spacing:.14em;
+  text-transform:uppercase;color:var(--muted);padding:14px 18px;border-bottom:1px solid var(--rule)}
+#screen-drawai .ai-fig{padding:24px}
+#screen-drawai .ai-fig svg{display:block;width:100%;height:auto;max-height:420px;color:var(--ink)}
+#screen-drawai .ai-empty{padding:40px 24px;font-size:13px;color:var(--muted);max-width:44ch}
+#screen-drawai .ai-side{display:flex;flex-direction:column;gap:10px}
+#screen-drawai .ai-side .btn{width:100%;justify-content:center}
+#screen-drawai .ai-what{font-size:12px;line-height:1.6;color:var(--muted);margin:0}
+#screen-drawai .ai-fine{font-size:11px;line-height:1.6;color:var(--faint);margin:4px 0 0}
+@media (max-width:880px){
+  #screen-drawai .ai-stage{grid-template-columns:1fr}
+  #screen-drawai .ai-panel{min-height:260px}
+}
+
+#screen-drawai [hidden]{display:none!important}
+#screen-drawai .ai-fig .ai-dims text{font-family:"IBM Plex Mono",ui-monospace,monospace}

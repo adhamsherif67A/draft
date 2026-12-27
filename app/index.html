@@ -30,7 +30,7 @@
      build what it is, and reloads once when it is not this one. Offline it does
      nothing at all, so the app still works with the connection cut. */
   (function () {
-    var BUILD = '41';
+    var BUILD = '42';
     window.__BUILD = BUILD;
     var SEEN = 'draft.reloadedFor';
     function check() {
@@ -49,9 +49,9 @@
     window.addEventListener('focus', check);
   })();
 </script>
-<link rel="stylesheet" href="css/draft.css?v=41">
-<link rel="stylesheet" href="css/ask.css?v=41">
-<link rel="stylesheet" href="css/shelf.css?v=41">
+<link rel="stylesheet" href="css/draft.css?v=42">
+<link rel="stylesheet" href="css/ask.css?v=42">
+<link rel="stylesheet" href="css/shelf.css?v=42">
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
 <link rel="manifest" href="manifest.json">
@@ -148,6 +148,7 @@
           <div class="meta" id="sheets-meta">no sheets yet</div>
         </div>
         <div class="ha">
+          <button class="btn" id="draws-ai">Ask for a drawing</button>
           <button class="btn btn-primary" id="draws-new">Trace a drawing</button>
         </div>
       </div>
@@ -155,6 +156,54 @@
       <div class="dfoot">
         <span>Each sheet keeps its own dimensions, checker result and export</span>
         <span>Datum</span>
+      </div>
+    </div>
+  </section>
+
+
+  <!-- ============ DRAWINGS, ASKED FOR IN WORDS ============ -->
+  <section class="screen" id="screen-drawai">
+    <div class="wrap">
+      <header class="dtop">
+        <button class="brand" data-go="home" aria-label="Datum, home">
+          <span class="mark" id="mark10"></span>
+          <span class="word">Datum</span>
+        </button>
+        <div class="dtop-r">
+          <span>Fall 2026</span>
+          <button class="theme" data-theme-btn aria-label="Switch between light and dark"><i></i><span>Light</span></button>
+        </div>
+      </header>
+      <div class="phead">
+        <div>
+          <button class="back" data-go="sheets">&larr; Drawings</button>
+          <h1>Ask for a drawing</h1>
+          <div class="meta">A part you describe, drawn as a figure first. Nothing becomes 3D until you say so.</div>
+        </div>
+        <div class="ha">
+          <button class="btn" id="ai-photo">Photograph one instead</button>
+        </div>
+      </div>
+      <form id="ai-form" autocomplete="off">
+        <label class="ai-lab" for="ai-input">قول عايز ترسم إيه</label>
+        <div class="ai-row">
+          <input id="ai-input" dir="auto" placeholder="بلتة 80 في 40 سمك 6 فيها أربع خرم قطر 5 في الأركان">
+          <button class="btn btn-primary" type="submit">ارسمها</button>
+        </div>
+      </form>
+      <p class="ai-note" id="ai-note" dir="auto"></p>
+      <div class="ai-stage">
+        <div class="ai-panel">
+          <div class="ai-h"><span>Drawing</span><span id="ai-size">&mdash;</span></div>
+          <div class="ai-fig" id="ai-figure" hidden></div>
+          <div class="ai-empty" id="ai-empty">مفيش رسمة لسه. اكتب اللي عايزه فوق، وهيظهر هنا كشكل هندسي.</div>
+        </div>
+        <div class="ai-side">
+          <p class="ai-what">بتعرف ترسم: أجزاء مسطحة بمقاسات — بلتات، براكتات، أشكال ليها خرم. مش بتعرف: حاجات ملفوفة أو ملولبة أو منحنية بشكل حر.</p>
+          <button class="btn" id="ai-3d" type="button" disabled>حوّلها لـ 3D</button>
+          <button class="btn btn-primary" id="ai-open" type="button" hidden data-go="draw">افتح الجزء في تاب الرسم</button>
+          <p class="ai-fine">الرسمة بتتقري بنفس التراسر اللي بيقرا الورقة، والجزء بيعدي على نفس الـ checker اللي بيقيس المقاس.</p>
+        </div>
       </div>
     </div>
   </section>
@@ -534,6 +583,6 @@
   </div>
 </div>
 
-<script type="module" src="js/app.js?v=41"></script>
+<script type="module" src="js/app.js?v=42"></script>
 </body>
 </html>

@@ -69,6 +69,7 @@ $$('#theme-tgl, [data-theme-btn]').forEach(b => b.addEventListener('click', () =
 
 /* ---------- routing ---------- */
 let drawReady = false;
+let drawaiReady = false;
 function show(id) {
   $$('.screen').forEach(s => s.classList.toggle('on', s.id === 'screen-' + id));
   if (id === 'home') paintDoors();
@@ -77,15 +78,22 @@ function show(id) {
   if (id === 'set') paintKeyState();
   if (id === 'chat') paintGChat();
   window.scrollTo(0, 0);
+  if (id === 'drawai' && !drawaiReady) {
+    drawaiReady = true;
+    import('./drawai.js').then(m => m.initDrawAI());
+  }
   if (id === 'draw' && !drawReady) {
     drawReady = true;
     import('./draw.js').then(m => {
       m.initDraw();
+      try { m.applyQueuedProfile(); } catch (e) { console.warn('queued part', e); }
       window.__drawTheme = m.setDrawTheme;
       window.__drawTheme(document.documentElement.getAttribute('data-theme') === 'dark');
       const loop = () => { if ($('#screen-draw').classList.contains('on')) m.tick(); requestAnimationFrame(loop); };
       requestAnimationFrame(loop);
     });
+  } else if (id === 'draw' && drawReady) {
+    import('./draw.js').then(m => { try { m.applyQueuedProfile && m.applyQueuedProfile(); } catch (e) { console.warn('queued part', e); } });
   }
 }
 /* Every place the app can be is a history entry, so Back and Alt+Left walk out
@@ -118,6 +126,9 @@ $$('[data-go]').forEach(b => b.addEventListener('click', () => {
   if (g === 'home') nav('home');
   else if (g === 'set') nav('set');
   else if (g === 'chat') nav('chat');
+  else if (g === 'draw') nav('draw');
+  else if (g === 'sheets') nav('sheets');
+  else if (g === 'drawai') nav('drawai');
   else if (g === 'book') {
     const l = lectures().find(x => x.id === selLecId) || lectures()[0];
     if (l) nav('book', { lec: l.id }); else nav('lec');
@@ -689,6 +700,7 @@ function paintHome() {
   paintSheets();
 }
 $('#draws-new') && $('#draws-new').addEventListener('click', () => nav('draw'));
+$('#draws-ai') && $('#draws-ai').addEventListener('click', () => nav('drawai'));
 $('#shelf-new') && $('#shelf-new').addEventListener('click', () => nav('setup'));
 paintDoors();
 paintLec();
