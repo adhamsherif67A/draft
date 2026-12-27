@@ -1349,7 +1349,9 @@ function chatHtml(text) {
   return lines.map((line) => {
     const m = line.match(/^([\d\u0660-\u0669]+)([.)\-])\s*/);
     const head = m ? '<span class="qn" dir="ltr">' + m[1] + m[2] + '</span>' : '';
-    const rest = m ? line.slice(m[0].length) : line;
+    // The lecture's own «الـ» prefix carries a tatweel, which some fonts draw
+    // as two bare strokes at chat size. The word is the same without it.
+    const rest = (m ? line.slice(m[0].length) : line).replace(/\u0640/g, '');
     // The line's own first strong letter decides its direction, so a line that
     // happens to carry several Latin terms stays an Arabic line.
     const first = (rest.match(/[A-Za-z]|[\u0600-\u06FF]/) || [''])[0];
