@@ -1124,7 +1124,17 @@ function switchTab(which) {
     $('#page-expl').classList.toggle('hide-sm', narrow && which !== 'expl');
     $('#page-prob').classList.toggle('hide-sm', narrow && which !== 'prob');
   }
-  if (isAsk) setTimeout(() => $('#ask-input') && $('#ask-input').focus(), 60);
+  if (isAsk) requestAnimationFrame(() => requestAnimationFrame(() => {
+    // Opening Ask must not drop the page mid-sentence: the ask page is brought
+    // to the top of the window, and the box is focused without scrolling.
+    const el = $('#page-ask');
+    if (el) {
+      const top = el.getBoundingClientRect().top + window.scrollY - 10;
+      window.scrollTo(0, Math.max(0, top));
+    }
+    const i = $('#ask-input');
+    if (i) { try { i.focus({ preventScroll: true }); } catch (e) { i.focus(); } }
+  }));
 }
 $$('#mtabs button, #rail button').forEach(b => b.addEventListener('click', () => switchTab(b.dataset.tab)));
 
