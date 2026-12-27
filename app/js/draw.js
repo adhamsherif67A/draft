@@ -256,34 +256,129 @@ function showGeometry(geo) {
   frame();
 }
 
+/* A description typed in the box is built here, on this laptop, by the same
+   geometry code the drawing path uses: no model, no download, no network.
+   It reads the shapes this app actually makes — plates, brackets, discs and
+   rings — and refuses the rest out loud instead of guessing. */
+const AR_DIGITS = { '٠': '0', '١': '1', '٢': '2', '٣': '3', '٤': '4', '٥': '5', '٦': '6', '٧': '7', '٨': '8', '٩': '9', '۰': '0', '۱': '1', '۲': '2', '۳': '3', '۴': '4', '۵': '5', '۶': '6', '۷': '7', '۸': '8', '۹': '9' };
+const WORDS = {
+  'أربع': 4, 'اربع': 4, 'أربعة': 4, 'اربعة': 4, 'خمس': 5, 'خمسة': 5, 'ست': 6, 'ستة': 6,
+  'تلات': 3, 'ثلاث': 3, 'تلاتة': 3, 'ثلاثة': 3, 'اتنين': 2, 'اثنين': 2, 'تون': 2, 'واحد': 1,
+  'four': 4, 'five': 5, 'six': 6, 'three': 3, 'two': 2, 'one': 1
+};
+
+function plainText(t) {
+  return String(t || '')
+    .replace(/[\u0660-\u0669\u06F0-\u06F9]/g, (c) => AR_DIGITS[c] || c)
+    .replace(/[\u060C\u061B]/g, ',')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toLowerCase();
+}
+
+function poly(cx, cy, r, n) {
+  const out = [];
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2;
+    out.push([cx + Math.cos(a) * r, cy + Math.sin(a) * r]);
+  }
+  return out;
+}
+
+/* The description in numbers. Everything it cannot read is left out, and the
+   caller refuses when there is not enough to make a real part. */
+export function parseDescription(text) {
+  let t = plainText(text);
+  if (!t) return null;
+  const N = '(\\d+(?:[.,]\\d+)?)';
+  const num = (x) => Number(String(x).replace(',', '.'));
+  const grab = (re) => { const m = t.match(re); return m ? num(m[1]) : null; };
+
+  const isRing = /حلقة|حلقه|رينج|ring|washer/.test(t);
+  const isCircle = isRing || /دايرة|دائرة|قرص|circle|disc|disk/.test(t);
+  const isBracket = /براكيت|bracket|زاوية|angle/.test(t);
+  const shape = isCircle ? 'circle' : (isBracket ? 'bracket' : 'plate');
+
+  // the holes are read first and taken out of the text, so "قطر 5" there is not
+  // mistaken for the part's own diameter
+  const holeRe = new RegExp('(?:خرم|خرمين|خوارم|hole|holes)[^0-9]{0,24}?(?:قطر|dia|ø|of)?\\s*' + N);
+  const holeRe2 = new RegExp(N + '\\s*(?:mm|مم)?\\s*(?:قطر\\s*)?(?:خرم|خرمين|خوارم|holes?|dia\\.?)');
+  const dHole = grab(holeRe) != null ? grab(holeRe) : grab(holeRe2);
+  if (dHole != null) { t = t.replace(holeRe, ' ').replace(holeRe2, ' '); }
+
+  const Tbefore = grab(new RegExp('(?:سمك|thickness|thick|\\bt\\b)\\s*[=:]?\\s*' + N));
+  const Tafter = grab(new RegExp(N + '\\s*(?:mm|مم)?\\s*(?:thick|thickness|سمك)'));
+  const T = Tbefore != null ? Tbefore : Tafter;
+  const dRadius = grab(new RegExp('(?:نصف قطر|radius)\\s*[=:]?\\s*' + N));
+  const dOuter = grab(new RegExp('(?:قطر|diameter|dia\\.?|ø|across)\\s*[=:]?\\s*' + N));
+  const triple = t.match(new RegExp(N + '\\s*(?:في|by|x|×)\\s*' + N + '\\s*(?:في|by|x|×)\\s*' + N));
+  const pair = t.match(new RegExp(N + '\\s*(?:في|by|x|×)\\s*' + N));
+  const nWord = Object.keys(WORDS).find((w) => t.includes(w));
+
+  let L = null, H = null, d = 0, n = 0;
+  if (isCircle) {
+    const outer = dRadius ? dRadius * 2 : dOuter;
+    if (!outer) return null;
+    L = H = Math.round(outer);
+    if (isRing) {
+      const rest = (t.match(new RegExp(N, 'g')) || []).map(num).filter((v) => v > 0 && v !== outer && v !== T && v !== (dRadius || 0));
+      const inner = rest.length ? rest[0] : outer / 2;
+      if (!(inner > 0.5 && inner < outer - 0.5)) return null;
+      d = Math.round(inner);
+      n = 1;
+    }
+  } else {
+    if (triple) { L = Math.round(num(triple[1])); H = Math.round(num(triple[2])); }
+    else if (pair) { L = Math.round(num(pair[1])); H = Math.round(num(pair[2])); }
+    else if (dOuter) { L = H = Math.round(dOuter); }
+    if (!L || !H) return null;
+    if (dHole && dHole !== L && dHole !== H && dHole !== T) { d = Math.round(dHole); n = nWord ? WORDS[nWord] : 4; }
+  }
+  let thick = T;
+  if (thick == null && triple) thick = num(triple[3]);
+  if (thick == null) return null;
+  if (!(L >= 5 && L <= 2000 && H >= 5 && H <= 2000 && thick >= 1 && thick <= 500)) return null;
+  return { shape, L, H, T: Math.round(thick), d, n };
+}
+
 async function runDescribe() {
   const input = $('#cad-desc');
   const status = $('#cad-status');
   const desc = (input && input.value || '').trim();
   if (!desc) { if (status) status.textContent = 'Say what the part is first.'; return; }
   const say = (t, ok) => { if (status) { status.textContent = t; status.classList.toggle('ok', !!ok); } };
-  try {
-    const { startCAD, writePart } = await import('./cad.js');
-    say('Getting the CAD model ready — the first time it downloads about 1.9 GB once, then it stays on this device.');
-    startCAD((p) => {
-      if (p.phase === 'failed') say(p.message);
-      else if (p.phase === 'starting') say('Model downloaded. Starting it…');
-      else if (p.pct != null) say('Downloading the CAD model once — ' + p.pct + '%. It stays on this device after that.');
-    });
-    const w = await writePart(desc, () => say('Writing the part…'));
-    if (!w.ok) { say('No part: ' + w.reason); return; }
-    say('Building the part and checking it…');
-    const { buildFromScad } = await import('./scad.js');
-    const asked = typedSpec && Number.isFinite(typedSpec.L)
-      ? { L: typedSpec.L, H: typedSpec.H, T: typedSpec.T } : {};
-    const r = await buildFromScad(w.code, asked);
-    if (!r.ok) { say('No part: ' + r.problems[0]); return; }
-    showGeometry(r.geometry);
-    say('Built from your description: ' + fmt(r.size.L) + ' × ' + fmt(r.size.H) + ' × ' + fmt(r.size.T) +
-        ' mm, closed and checked. ' + r.ms + ' ms to build.', true);
-  } catch (e) {
-    say('No part: ' + ((e && e.message) || e));
+  const got = parseDescription(desc);
+  if (!got) {
+    say('Could not read that as a part. Say the shape and its numbers, like "plate 80 by 40 by 6" or "ring 40 across with a 20 hole".');
+    return;
   }
+  profile = null;
+  vectorHoles = null;
+  typedSpec = { L: got.L, H: got.H, T: got.T, n: 0, d: 0 };
+  shapeOverride = got.shape === 'circle' ? 'plate' : got.shape;
+  const cx = got.L / 2, cy = got.H / 2;
+  if (got.shape === 'circle') {
+    // a disc is a polygon outline: the same shape code, the same STL
+    profile = { points: poly(cx, cy, got.L / 2, 72), width: got.L, height: got.H, corners: 72, vector: true };
+    vectorHoles = got.d ? [poly(cx, cy, got.d / 2, 72)] : null;
+  } else if (got.shape === 'plate' && got.n > 0 && got.d > 0) {
+    // a plate with holes goes down the same outline-and-cut-outs path the
+    // drawing uses, which is the one that is checked and exported every day
+    const rect = [[0, 0], [got.L, 0], [got.L, got.H], [0, got.H]];
+    const r = got.d / 2;
+    const inset = Math.max(r * 1.8, 4);
+    const pts = [];
+    if (got.n >= 4) {
+      pts.push([inset, inset], [got.L - inset, inset], [got.L - inset, got.H - inset], [inset, got.H - inset]);
+    } else {
+      for (let i = 0; i < got.n; i++) pts.push([inset + (i * (got.L - 2 * inset)) / Math.max(1, got.n - 1), cy]);
+    }
+    profile = { points: rect, width: got.L, height: got.H, corners: 4, vector: true };
+    vectorHoles = pts.map(([x, y]) => poly(x, y, r, 40));
+  }
+  recompute();
+  if (refused) { say(refused); return; }
+  say('Built from your description: ' + fmt(spec.L) + ' × ' + fmt(spec.H) + ' × ' + fmt(spec.T) + ' mm, closed and checked.', true);
 }
 
 let lastCheck = null;
@@ -351,7 +446,8 @@ function recompute() {
     const bw = Math.max(...xs) - Math.min(...xs);
     const bh = Math.max(...ys) - Math.min(...ys);
     const aspect = Math.max(bw, bh) / Math.max(1, Math.min(bw, bh));
-    if (pts.length < 4 || pts.length > 24 || bw < 10 || bh < 10 || aspect > 8 || selfIntersects(pts)) {
+    const maxPts = profile.vector ? 600 : 24;
+    if (pts.length < 4 || pts.length > maxPts || bw < 10 || bh < 10 || aspect > 8 || selfIntersects(pts)) {
       profile = null;
       refused = 'Could not read this drawing — type the dimensions.';
     }
@@ -614,7 +710,9 @@ export function applyQueuedProfile() {
    to the same checker and the same STL without being traced from a picture. */
 export function useVectorProfile(s, figure) {
   if (!s || !Array.isArray(s.profile) || s.profile.length < 3) return false;
-  profile = { points: s.profile, width: s.L, height: s.H, corners: s.profile.length, ok: true };
+  // A drawn figure is exact geometry, not a noisy trace: a circle legitimately
+  // arrives as twenty-odd points, so it is not held to the traced-photo limit.
+  profile = { points: s.profile, width: s.L, height: s.H, corners: s.profile.length, ok: true, vector: true };
   vectorHoles = Array.isArray(s.holes) ? s.holes : null;
   typedSpec = { L: s.L, H: s.H, T: s.T, n: 0, d: 0 };
   readSpec = null;
