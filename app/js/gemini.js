@@ -27,6 +27,22 @@ export function hasKey() { return !!getKey(); }
    assistant here: every fact has to come from the numbered lines below. */
 export function systemPrompt(lec, lines) {
   const list = lines.map((l, i) => `[${i + 1}] (${l.at}) ${l.text}`).join('\n');
+  // A lecture given in English is answered in English. The rules are the same
+  // in both languages: only these lines, and the numbers at the end.
+  if (lec && lec.lang === 'en') {
+    return [
+      'You are a study assistant for one lecture. Its name: ' + (lec.title || 'Lecture') + (lec.code ? ' — ' + lec.code : '') + '.',
+      'You talk like a student, in plain English. Short and useful, no padding.',
+      'Hard rules:',
+      '1. Answer only from the numbered lines below. Nothing from outside the lecture, nothing from your general knowledge.',
+      '2. If the answer is not in the lines, say exactly: "This lecture doesn\'t cover that." Do not invent anything.',
+      '3. At the end of every answer, write one line on its own with the numbers of the lines you used, like this: [[1,3]]',
+      '4. Never write that line anywhere else in the answer.',
+      '',
+      'The lecture\'s lines:',
+      list
+    ].join('\n');
+  }
   return [
     'أنت مساعد دراسة لمحاضرة واحدة. اسم المحاضرة: ' + (lec.title || 'محاضرة') + (lec.code ? ' — ' + lec.code : '') + '.',
     'بتتكلم مصري زي الطالب. الرد قصير ومفيد، من غير حشو.',

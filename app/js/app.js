@@ -1132,6 +1132,68 @@ $$('#mtabs button, #rail button').forEach(b => b.addEventListener('click', () =>
 /* ---------- the chat: answers from this lecture, with the line they came from ---------- */
 const chat = { lec: null, history: [], busy: false, lastLine: null };
 
+/* The lecture's own language. Everything the ask tab says about itself is in
+   that language: an English lecture is answered, labelled and prompted in
+   English, an Arabic one exactly as before. */
+function lecEn(lec) { return !!lec && lec.lang === 'en'; }
+
+const ASK_COPY = {
+  ar: {
+    lede: 'اسأل بالمصري عادي. الرد بييجي من كلام المحاضرة بس، وتحت كل رد السطر اللي جاوب منه.',
+    ph: 'اسأل أي حاجة عن المحاضرة',
+    ask: 'اسأل',
+    hint: 'جرّب واحد من دول',
+    note: 'Answers come from these only. Nothing outside the notebook is used.',
+    side: 'مش سؤال عن المحاضرة؟ كلّمني في أي حاجة',
+    whoMe: 'إنت',
+    whoLec: 'المحاضرة',
+    open: 'افتح الدفتر على السطر',
+    chips: [
+      ['لخّص المحاضرة في سبع نقط', 'لخّص المحاضرة'],
+      ['اعملي امتحان من المحاضرة: خمس أسئلة قصيرة وإجاباتها', 'اعملي امتحان'],
+      ['فسّر الجزء ده', 'فسّر الجزء ده'],
+      ['إيه المصطلحات الجديدة اللي في المحاضرة؟', 'إيه المصطلحات الجديدة']
+    ]
+  },
+  en: {
+    lede: 'Ask in plain English. The answer comes from this lecture only, and the line it came from sits under it.',
+    ph: 'Ask anything about this lecture',
+    ask: 'Ask',
+    hint: 'Try one of these',
+    note: 'Answers come from these only. Nothing outside the notebook is used.',
+    side: 'Not about this lecture? Talk to me about anything',
+    whoMe: 'You',
+    whoLec: 'Lecture',
+    open: 'Open the notebook at this line',
+    chips: [
+      ['Summarise the lecture in seven points', 'Summarise the lecture'],
+      ['Make a quiz from the lecture: five short questions with answers', 'Make a quiz'],
+      ['Explain this part', 'Explain this part'],
+      ['What are the new terms in this lecture?', 'New terms in this lecture']
+    ]
+  }
+};
+function askCopy(lec) { return ASK_COPY[lecEn(lec || chat.lec) ? 'en' : 'ar']; }
+
+/* The ask page's own words follow the lecture, every time a lecture is opened. */
+function paintAskCopy(lec) {
+  const c = askCopy(lec);
+  const lede = document.querySelector('#page-ask .ask-lede');
+  if (lede) lede.textContent = c.lede;
+  const input = $('#ask-input');
+  if (input) input.placeholder = c.ph;
+  const send = $('#ask-form button[type="submit"]') || $('#ask-form button');
+  if (send) send.textContent = c.ask;
+  const hint = document.querySelector('#chat-empty .ask-hint');
+  if (hint) hint.textContent = c.hint;
+  const quick = $('#chat-quick');
+  if (quick) quick.innerHTML = c.chips.map(([q, label]) => '<button type="button" data-q="' + escapeHtml(q) + '">' + escapeHtml(label) + '</button>').join('');
+  const note = document.querySelector('#ask-side .side-note');
+  if (note) note.textContent = c.note;
+  const side = document.querySelector('#ask-side .side-chat');
+  if (side) side.innerHTML = escapeHtml(c.side) + ' <span aria-hidden="true">&rsaquo;</span>';
+}
+
 function chatReset(lec) {
   chat.lec = lec || null;
   chat.history = [];
@@ -1141,6 +1203,7 @@ function chatReset(lec) {
   if (log) log.innerHTML = '';
   const empty = $('#chat-empty');
   if (empty) empty.style.display = '';
+  paintAskCopy(lec);
   paintKeynote();
 }
 
@@ -1156,10 +1219,11 @@ function chatBubble(role) {
   if (!log) return null;
   const el = document.createElement('div');
   el.className = 'msg ' + role;
+  const c = askCopy(chat.lec);
   if (role === 'me') {
-    el.innerHTML = '<div class="who">إنت</div><div class="bubble" dir="auto"></div>';
+    el.innerHTML = '<div class="who">' + escapeHtml(c.whoMe) + '</div><div class="bubble" dir="auto"></div>';
   } else {
-    el.innerHTML = '<div class="who">المحاضرة</div><div class="bubble" dir="auto"></div><div class="src"></div>';
+    el.innerHTML = '<div class="who">' + escapeHtml(c.whoLec) + '</div><div class="bubble" dir="auto"></div><div class="src"></div>';
   }
   log.appendChild(el);
   log.scrollTop = log.scrollHeight;
@@ -1174,9 +1238,10 @@ function chatSource(box, lec, line) {
   const b = document.createElement('button');
   b.type = 'button';
   b.className = 'srcline';
-  b.setAttribute('dir', 'rtl');
+  const c = askCopy(lec);
+  b.setAttribute('dir', lecEn(lec) ? 'ltr' : 'rtl');
   b.innerHTML = '<span class="chip" dir="ltr">REC ' + escapeHtml(line.at || '') + '</span>' +
-    '<span class="t" dir="rtl">افتح الدفتر على السطر</span>';
+    '<span class="t" dir="' + (lecEn(lec) ? 'ltr' : 'rtl') + '">' + escapeHtml(c.open) + '</span>';
   b.addEventListener('click', () => { nav('book', { lec: lec.id }); showLineInBook(lec, line.text); });
   box.appendChild(b);
 }
@@ -1227,18 +1292,20 @@ async function chatAsk(q) {
           finish();
           return;
         }
-        proxyDown = 'الشبكة مش بترد — الإجابة من سطور المحاضرة';
+        proxyDown = lecEn(lec)
+          ? 'The network is not answering — this is the lecture\'s own lines.'
+          : 'الشبكة مش بترد — الإجابة من سطور المحاضرة';
       } catch (e) {
         const why = String((e && e.message) || e);
         proxyDown = why === 'proxy-timeout'
-          ? 'الشبكة مش بترد — الإجابة من سطور المحاضرة'
-          : 'مفيش اتصال — الإجابة من سطور المحاضرة';
+          ? (lecEn(lec) ? 'The network is not answering — this is the lecture\'s own lines.' : 'الشبكة مش بترد — الإجابة من سطور المحاضرة')
+          : (lecEn(lec) ? 'No connection — this is the lecture\'s own lines.' : 'مفيش اتصال — الإجابة من سطور المحاضرة');
       }
       // Whatever the proxy did, this tab still answers from the lecture itself.
       const entry = askLecture(q);
       const lines = (entry && entry.lines) || [];
       if (body) body.innerHTML = entry && entry.none
-        ? isoText('المحاضرة مش بتتكلم عن ده.')
+        ? isoText(lecEn(lec) ? 'This lecture doesn\'t cover that.' : 'المحاضرة مش بتتكلم عن ده.')
         : isoText(lines.map(l => l.text.trim()).join(' '));
       chat.history.push({ role: 'model', parts: [{ text: body ? body.textContent : '' }] });
       const firstLine = lines[0] && (lines[0].at || lines[0].src || (lines[0].t0 != null ? mmss(lines[0].t0) : ''));
@@ -1259,7 +1326,7 @@ async function chatAsk(q) {
 
   const lines = contextLines(q, 8);
   if (!lines.length) {
-    if (body) body.innerHTML = isoText('المحاضرة مش بتتكلم عن ده.');
+    if (body) body.innerHTML = isoText(lecEn(lec) ? 'This lecture doesn\'t cover that.' : 'المحاضرة مش بتتكلم عن ده.');
     finish();
     return;
   }
@@ -1277,7 +1344,7 @@ async function chatAsk(q) {
       onToken: (t) => { acc += t; paint(); }
     });
     const { text, used } = splitCitation(acc);
-    if (body) body.innerHTML = isoText(text || 'مفيش رد. جرّب تسأل تاني.');
+    if (body) body.innerHTML = isoText(text || (lecEn(lec) ? 'No answer came back. Ask again.' : 'مفيش رد. جرّب تسأل تاني.'));
     chat.history.push({ role: 'model', parts: [{ text: text }] });
     const line = used.length ? lines[used[0] - 1] : bestLine(lines, text);
     if (line && line.at && !/المحاضرة مش بتتكلم عن ده/.test(text)) chatSource(src, lec, line);

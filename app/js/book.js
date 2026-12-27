@@ -89,7 +89,13 @@ const LTR_RUN = /([A-Za-z][A-Za-z0-9.\/%+\-]*(?:[ ][A-Za-z0-9][A-Za-z0-9.\/%+\-]
 
 export function isoText(text) {
   return String(text || '').split(LTR_RUN)
-    .map((part, i) => (i % 2 ? '<bdi dir="ltr" style="unicode-bidi:isolate;white-space:nowrap">' + esc(part) + '</bdi>' : esc(part)))
+    .map((part, i) => {
+      if (!(i % 2)) return esc(part);
+      // A term or a number stays one piece. A whole English sentence is not a
+      // term: holding it on one line ran it off the page, so long runs wrap.
+      const long = part.length > 32 || part.split(' ').length > 4;
+      return '<bdi dir="ltr" style="unicode-bidi:isolate' + (long ? '' : ';white-space:nowrap') + '">' + esc(part) + '</bdi>';
+    })
     .join('');
 }
 
