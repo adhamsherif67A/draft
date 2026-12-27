@@ -343,6 +343,59 @@ export function parseDescription(text) {
   return { shape, L, H, T: Math.round(thick), d, n };
 }
 
+/* The panel beside the model shows the part that was described, drawn from the
+   same numbers it was built from, so it is never an unrelated example drawing. */
+function paintPlan(got) {
+  const host = $('#draw-plan');
+  const img = $('#draw-img');
+  const label = $('#draw-src');
+  if (label) label.textContent = 'From your description';
+  if (img) img.style.display = 'none';
+  const drop = $('#dropzone');
+  if (drop) drop.style.display = 'none';
+  if (!host) return;
+  const W = 440, H = 320, pad = 52;
+  const k = Math.min((W - 2 * pad) / got.L, (H - 2 * pad) / got.H);
+  const w = got.L * k, h = got.H * k;
+  const x0 = (W - w) / 2, y0 = (H - h) / 2;
+  let svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" height="100%" fill="none" stroke="currentColor" stroke-width="1.4" style="color:var(--ink)">';
+  if (got.shape === 'circle') {
+    const cx = W / 2, cy = H / 2;
+    svg += '<circle cx="' + cx + '" cy="' + cy + '" r="' + (w / 2) + '"/>';
+    if (got.d) svg += '<circle cx="' + cx + '" cy="' + cy + '" r="' + (got.d / 2) * k + '"/>';
+  } else {
+    svg += '<rect x="' + x0 + '" y="' + y0 + '" width="' + w + '" height="' + h + '"/>';
+    if (got.n > 0 && got.d > 0) {
+      const r = (got.d / 2) * k, inset = Math.max(r * 1.8, 4 * k);
+      if (got.n >= 4) {
+        [[x0 + inset, y0 + inset], [x0 + w - inset, y0 + inset], [x0 + w - inset, y0 + h - inset], [x0 + inset, y0 + h - inset]]
+          .forEach(([x, y]) => { svg += '<circle cx="' + x + '" cy="' + y + '" r="' + r + '"/>'; });
+      } else {
+        for (let i = 0; i < got.n; i++) {
+          const x = x0 + inset + (i * (w - 2 * inset)) / Math.max(1, got.n - 1);
+          svg += '<circle cx="' + x + '" cy="' + (y0 + h / 2) + '" r="' + r + '"/>';
+        }
+      }
+    }
+  }
+  svg += '<path d="M ' + x0 + ' ' + (y0 + h + 24) + ' H ' + (x0 + w) + '" stroke-width="0.9"/>';
+  svg += '<text x="' + (x0 + w / 2) + '" y="' + (y0 + h + 42) + '" text-anchor="middle" font-size="15" fill="currentColor" stroke="none">' + got.L + '</text>';
+  svg += '<path d="M ' + (x0 + w + 24) + ' ' + y0 + ' V ' + (y0 + h) + '" stroke-width="0.9"/>';
+  svg += '<text x="' + (x0 + w + 40) + '" y="' + (y0 + h / 2) + '" font-size="15" fill="currentColor" stroke="none">' + got.H + '</text>';
+  svg += '<text x="' + x0 + '" y="' + (y0 - 18) + '" font-size="14" fill="currentColor" stroke="none">t = ' + got.T + ' mm</text>';
+  svg += '</svg>';
+  host.innerHTML = svg;
+  host.hidden = false;
+}
+
+/* A photo or a traced figure takes the panel back. */
+function clearPlan() {
+  const host = $('#draw-plan');
+  if (host) { host.hidden = true; host.innerHTML = ''; }
+  const img = $('#draw-img');
+  if (img) img.style.display = '';
+}
+
 async function runDescribe() {
   const input = $('#cad-desc');
   const status = $('#cad-status');
@@ -380,6 +433,7 @@ async function runDescribe() {
   }
   recompute();
   if (refused) { say(refused); return; }
+  paintPlan(got);
   say('Built from your description: ' + fmt(spec.L) + ' × ' + fmt(spec.H) + ' × ' + fmt(spec.T) + ' mm, closed and checked.', true);
 }
 
@@ -528,6 +582,7 @@ const fmt = (n) => (Math.round(n * 100) / 100).toString();
 
 function loadImage(file) {
   vectorHoles = null;
+  clearPlan();
   const fr = new FileReader();
   fr.onload = () => {
     lastImage = fr.result;
