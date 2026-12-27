@@ -1194,12 +1194,14 @@ async function chatAsk(q) {
   if (!hasKey()) {
     const near = contextLines(q, 8);
     if (near.length) {
+      let proxyDown = '';
       try {
         const r = await askProxy({
           system: systemPrompt(lec, near),
           question: q,
           temperature: 0.2,
-          maxOutputTokens: 700
+          maxOutputTokens: 700,
+          timeoutMs: 7000
         });
         if (r && r.ok && r.text) {
           const cut = splitCitation(r.text);
@@ -1213,18 +1215,34 @@ async function chatAsk(q) {
           finish();
           return;
         }
-      } catch (e) { /* the lecture's own lines still work */ }
+        proxyDown = 'الشبكة مش بترد — الإجابة من سطور المحاضرة';
+      } catch (e) {
+        const why = String((e && e.message) || e);
+        proxyDown = why === 'proxy-timeout'
+          ? 'الشبكة مش بترد — الإجابة من سطور المحاضرة'
+          : 'مفيش اتصال — الإجابة من سطور المحاضرة';
+      }
+      // Whatever the proxy did, this tab still answers from the lecture itself.
+      const entry = askLecture(q);
+      const lines = (entry && entry.lines) || [];
+      if (body) body.innerHTML = entry && entry.none
+        ? isoText('المحاضرة مش بتتكلم عن ده.')
+        : isoText(lines.map(l => l.text.trim()).join(' '));
+      chat.history.push({ role: 'model', parts: [{ text: body ? body.textContent : '' }] });
+      const firstLine = lines[0] && (lines[0].at || lines[0].src || (lines[0].t0 != null ? mmss(lines[0].t0) : ''));
+      if (lines[0] && firstLine) chatSource(src, lec, { text: lines[0].text.trim(), at: firstLine });
+      if (src && proxyDown) {
+        const note = document.createElement('span');
+        note.className = 'nosrc';
+        note.setAttribute('dir', 'rtl');
+        note.textContent = proxyDown;
+        note.style.display = 'block';
+        note.style.marginTop = '6px';
+        src.appendChild(note);
+      }
+      finish();
+      return;
     }
-    const entry = askLecture(q);
-    const lines = (entry && entry.lines) || [];
-    if (body) body.innerHTML = entry && entry.none
-      ? isoText('المحاضرة مش بتتكلم عن ده.')
-      : isoText(lines.map(l => l.text.trim()).join(' '));
-    chat.history.push({ role: 'model', parts: [{ text: body ? body.textContent : '' }] });
-    const firstLine = lines[0] && (lines[0].at || lines[0].src || (lines[0].t0 != null ? mmss(lines[0].t0) : ''));
-    if (lines[0] && firstLine) chatSource(src, lec, { text: lines[0].text.trim(), at: firstLine });
-    finish();
-    return;
   }
 
   const lines = contextLines(q, 8);
@@ -1478,7 +1496,8 @@ async function gchatAsk(q, files) {
         question: q,
         parts,
         temperature: 0.7,
-        maxOutputTokens: 900
+        maxOutputTokens: 900,
+        timeoutMs: 15000
       });
       if (!r || !r.ok) throw proxyError(r);
       acc = String(r.text || '');
@@ -1507,6 +1526,19 @@ async function gchatAsk(q, files) {
               ? 'جوجل رفضت الطلب (' + why.slice(5) + ')' + detail
               : 'الشات مش عارف يوصل (' + why + ').'));
     if (body) body.innerHTML = isoText(msg);
+    // A way out that does not need the question retyped.
+    if (body) {
+      const retry = document.createElement('button');
+      retry.type = 'button';
+      retry.className = 'retry';
+      retry.textContent = 'جرّب تاني';
+      retry.addEventListener('click', () => {
+        retry.remove();
+        if (a && a.parentNode) a.parentNode.removeChild(a);
+        gchatAsk(q, attached.slice());
+      });
+      body.appendChild(retry);
+    }
     // The question that failed is not kept, so the history the next try sends
     // stays a clean back-and-forth instead of two questions in a row.
     const list = gchatStored();

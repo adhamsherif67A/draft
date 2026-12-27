@@ -22,10 +22,25 @@ export function initDraw() {
   const desc = $('#cad-desc');
   if (desc) desc.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); runDescribe(); } });
   const canvas = $('#gl');
-  renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
-  renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
-  renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  // A laptop without graphics acceleration cannot make a WebGL context, and the
+  // constructor throws. That must not take the rest of the tool with it: the
+  // photo, the trace, the size and the STL do not need the 3D view.
+  try {
+    renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+    renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  } catch (e) {
+    renderer = null;
+    const stage = $('#model-stage');
+    if (stage) {
+      const off = document.createElement('div');
+      off.className = 'gl-off';
+      off.textContent = 'This browser will not draw the 3D view: it needs graphics acceleration. The drawing, the size and the STL still work.';
+      stage.insertBefore(off, stage.firstChild);
+    }
+    console.warn('webgl unavailable', e);
+  }
 
   scene = new THREE.Scene();
   camera = new THREE.PerspectiveCamera(30, 1.6, 0.1, 8000);
@@ -142,8 +157,10 @@ function resize() {
   if (!el) return;
   let w = el.clientWidth, h = el.clientHeight;
   if (w < 8 || h < 8) { const r = el.getBoundingClientRect(); w = Math.round(r.width) || 400; h = Math.round(r.height) || 300; }
-  renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
-  renderer.setSize(w, h, false);
+  if (renderer) {
+    renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+    renderer.setSize(w, h, false);
+  }
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
   frame();

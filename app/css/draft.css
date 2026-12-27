@@ -547,3 +547,6 @@ html[data-theme="dark"] .theme-tgl .dot::after{opacity:0}
 .rail-demo .tri{color:var(--accent);font-size:8px;line-height:1}
 .rail-demo .t{margin-left:auto;font-size:8.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--faint)}
 .rail-demo:hover{color:var(--accent)}
+
+/* Shown in the model panel when the browser cannot make a WebGL context. */
+.gl-off{padding:18px 20px;font-size:12px;line-height:1.5;color:var(--muted);max-width:46ch}

@@ -24,7 +24,7 @@ function parse(text) {
   try { return JSON.parse(text); } catch (e) { return null; }
 }
 
-export async function askProxy({ system, question, parts, temperature, maxOutputTokens, signal }) {
+export async function askProxy({ system, question, parts, temperature, maxOutputTokens, signal, timeoutMs }) {
   const payload = {
     system: system || '',
     question: question || '',
@@ -32,28 +32,40 @@ export async function askProxy({ system, question, parts, temperature, maxOutput
     temperature: typeof temperature === 'number' ? temperature : 0.6,
     maxOutputTokens: maxOutputTokens || 800
   };
+  // A caller that needs a bounded wait passes timeoutMs. Nothing may spin forever:
+  // a proxy that does not answer in the time it was given is treated as down, and
+  // the caller decides what to say or which local path to use.
+  const ms = Number(timeoutMs) > 0 ? Number(timeoutMs) : 45000;
+  const own = signal ? null : new AbortController();
+  const timer = own ? setTimeout(() => { try { own.abort(); } catch (e) {} }, ms) : null;
   let first = null;
+  let timedOut = false;
   try {
     const res = await fetch(PROXY, {
       method: 'POST',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
       body: JSON.stringify(payload),
       redirect: 'follow',
-      signal
+      signal: signal || (own && own.signal)
     });
     const text = await res.text();
     const json = parse(text);
     if (json) return json;
     first = new Error('proxy-http-' + res.status);
   } catch (e) {
-    first = e;
+    if (e && e.name === 'AbortError') { timedOut = true; first = new Error('proxy-timeout'); }
+    else first = e;
+  } finally {
+    if (timer) clearTimeout(timer);
   }
   // A message with files cannot go in a URL: report the failure instead.
   if ((payload.parts || []).length) throw first || new Error('proxy-unreachable');
-  return await jsonp(payload);
+  // A timeout is not a CORS problem, so the JSONP retry would only add more waiting.
+  if (timedOut) throw first;
+  return await jsonp(payload, ms);
 }
 
-function jsonp(payload) {
+function jsonp(payload, timeoutMs) {
   return new Promise((resolve, reject) => {
     const name = 'datumProxy' + Math.random().toString(36).slice(2);
     const url = PROXY + '?callback=' + name + '&d=' + encodeURIComponent(JSON.stringify(payload));
@@ -67,7 +79,8 @@ function jsonp(payload) {
       if (script.parentNode) script.parentNode.removeChild(script);
       fn(value);
     };
-    const timer = setTimeout(() => finish(reject, new Error('proxy-timeout')), 45000);
+    const wait = Number(timeoutMs) > 0 ? Number(timeoutMs) : 45000;
+    const timer = setTimeout(() => finish(reject, new Error('proxy-timeout')), wait);
     window[name] = (data) => finish(resolve, data);
     script.onerror = () => finish(reject, new Error('proxy-unreachable'));
     script.src = url;
