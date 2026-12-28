@@ -8,11 +8,15 @@ import * as THREE from 'three';
 import { previewPart, openBuildWith } from './cad.js';
 import { getLang } from './i18n.js';
 
+// The sentence a chip fills in is the sentence the reader actually reads. Where
+// the reader reads Arabic, the chip fills Arabic. Where it does not (it has no
+// word for a prism), the chip says so and fills the English one, rather than
+// handing an Arabic speaker a sentence that quietly builds the wrong part.
 const CHIPS = [
-  { en: 'the AAST logo, on a coin', ar: 'شعار الأكاديمية على عملة', say: 'a cylinder 60 by 6', logo: 'assets/aastmt-logo.jpg' },
-  { en: 'a plate with four holes', ar: 'بلتة بأربع خروم', say: 'a plate 80 by 40 by 6 with four 5 mm holes in the corners' },
+  { en: 'the AAST logo, on a coin', ar: 'شعار الأكاديمية على عملة', say: 'a cylinder 60 by 6', sayAr: 'اسطوانة 60 في 6', logo: 'assets/aastmt-logo.jpg' },
+  { en: 'a plate with four holes', ar: 'بلتة بأربع خروم', say: 'a plate 80 by 40 by 6 with four 5 mm holes in the corners', sayAr: 'بلتة 80 في 40 في 6 بأربع خروم 5 مم' },
   { en: 'a stepped block', ar: 'بلوك بدرج', say: 'a cube 50 and a triangular prism 50 by 50 by 40 on top' },
-  { en: 'a lamp', ar: 'لمبة', say: 'a cylinder 90 by 8 and a cylinder 24 by 130 on top and a pyramid 130 by 60 on top' }
+  { en: 'a lamp', ar: 'لمبة', say: 'a cylinder 90 by 8 and a cylinder 24 by 130 on top and a pyramid 130 by 60 on top', sayAr: 'اسطوانة 90 في 8 واسطوانة 24 في 130 فوقها وهرم 130 في 60 فوقها' }
 ];
 
 const DEFAULT = CHIPS[0].say;
@@ -54,10 +58,20 @@ export function initTry() {
         const b = document.createElement('button');
         b.type = 'button';
         b.className = 'try-chip';
-        b.textContent = L(c.en, c.ar);
-        b.addEventListener('click', () => { input.value = c.say; build(c.say, c.logo); });
+        const ar = getLang() === 'ar';
+        b.textContent = ar ? (c.sayAr ? c.ar : c.ar + ' · مثال بالإنجليزي') : c.en;
+        b.addEventListener('click', () => {
+          const sentence = (getLang() === 'ar' && c.sayAr) ? c.sayAr : c.say;
+          input.value = sentence;
+          build(sentence, c.logo);
+        });
         chips.appendChild(b);
       });
+      // if the box is holding a chip's sentence, it follows the language too
+      if (input) {
+        const hit = CHIPS.find((c) => c.say === input.value || (c.sayAr && c.sayAr === input.value));
+        if (hit) input.value = (getLang() === 'ar' && hit.sayAr) ? hit.sayAr : hit.say;
+      }
     }
   };
   paintLabels();
