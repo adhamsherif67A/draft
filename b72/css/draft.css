@@ -717,8 +717,9 @@ html.cadx-lock, html.cadx-lock body{overflow:hidden}
   .cadx-st{font-size:11px;flex:1 1 auto;min-width:0;text-align:right}
   .cadx-hr{margin-left:auto}
   /* the viewer keeps a real height on a phone instead of collapsing to nothing */
-  .cadx-b{grid-template-rows:minmax(0,1fr) auto}
-  .cadx-side{max-height:66vh}
+  .cadx-b{grid-template-rows:minmax(0,1fr) minmax(0,auto)}
+  .cadx-chat{min-height:0;overflow:hidden}
+  .cadx-side{max-height:66vh;overflow:auto}
   .cadx-view{min-height:320px}
   .cadx-params{max-height:22vh}
   /* the picture that opens AR is the thing he taps: give it the room */

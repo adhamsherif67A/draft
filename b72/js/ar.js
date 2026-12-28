@@ -316,7 +316,7 @@ async function startQuickLook(geos) {
     const dist = (r / Math.tan((camera.fov * Math.PI / 180) / 2)) * 1.18;
     if (ruler) ruler.visible = wasRuler;
     scene.background = new THREE.Color(0xF4F5F6);
-    camera.position.copy(centre.clone().add(new THREE.Vector3(0.62, 0.78, 0.72).normalize().multiplyScalar(dist)));
+    camera.position.copy(centre.clone().add(new THREE.Vector3(0.58, 0.52, 0.78).normalize().multiplyScalar(dist)));
     camera.lookAt(centre);
     renderer.render(scene, camera);
     poster = ui.canvas.toDataURL('image/png');
