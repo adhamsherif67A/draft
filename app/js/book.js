@@ -87,8 +87,44 @@ export function mountBook(lec) {
    paragraph, which is what stops the number jumping in front of its own word. */
 const LTR_RUN = /([A-Za-z][A-Za-z0-9.\/%+\-]*(?:[ ][A-Za-z0-9][A-Za-z0-9.\/%+\-]*)*|\d+(?:[.,]\d+)?(?:[ ][A-Za-z][A-Za-z0-9.\/%+\-]*)?)/g;
 
+/* Speech writes maths as words: "F equals m a", "pressure equals load divided by
+   area", "delta p times the area". Set that as notation instead of echoing it.
+   No library and no network: the substitution is local, and only a stretch that
+   already carries a spoken operator becomes a formula. */
+const SPOKEN_MATH = [
+  [/\s+is equal to\b/gi, ' ='], [/\s+equals?\b/gi, ' ='], [/\s+equal to\b/gi, ' ='],
+  [/\s+multiplied by\b/gi, ' ×'], [/\s+times\b/gi, ' ×'],
+  [/\s+divided by\b/gi, ' ÷'], [/\s+square root of\b/gi, ' √'],
+  [/\s+plus\b/gi, ' +'], [/\s+minus\b/gi, ' −'],
+  [/\s+squared\b/gi, '²'], [/\s+cubed\b/gi, '³'],
+  [/\s+delta\s+/gi, ' Δ'], [/\s+pi\b/gi, ' π'], [/\s+theta\b/gi, ' θ'],
+  [/\s+rho\b/gi, ' ρ'], [/\s+mu\b/gi, ' μ'], [/\s+lambda\b/gi, ' λ'],
+  [/\s+gamma\b/gi, ' γ'], [/\s+sigma\b/gi, ' σ'], [/\s+omega\b/gi, ' ω'],
+  [/\s+alpha\b/gi, ' α'], [/\s+beta\b/gi, ' β'],
+  [/\s+يساوي\b/g, ' ='], [/\s+مضروب في\b/g, ' ×'], [/\s+مقسوم على\b/g, ' ÷'],
+  [/\s+زائد\b/g, ' +'], [/\s+ناقص\b/g, ' −']
+];
+const MATH_RUN = /[A-Za-z0-9Δ=×÷+−/·√()²³.,%]+(?:[ ][A-Za-z0-9Δ=×÷+−/·√()²³.,%]+)*/g;
+const MATH_SYM = /[=×÷+−√²³Δ]/;
+
+function markMath(text) {
+  let s = String(text || '');
+  let seen = false;
+  for (const [re, sym] of SPOKEN_MATH) { if (re.test(s)) { s = s.replace(re, sym); seen = true; } }
+  if (!seen) return s;
+  return s.replace(MATH_RUN, (run) => {
+    if (!MATH_SYM.test(run)) return run;
+    const core = run.trim();
+    if (core.length < 3) return run;
+    // the operator keeps its neighbours: "flow" must not end a line away from "="
+    const glued = core.replace(/([A-Za-z0-9)²³Δπθρμλγσωαβ])\s*([=÷+−×])\s*/g, '$1\u00A0$2\u00A0');
+    // a short formula stays on one line; a long one may still break
+    return (glued.length <= 34 ? '\u0001\u0003' : '\u0001\u0004') + glued + '\u0002';
+  });
+}
+
 export function isoText(text) {
-  return String(text || '').split(LTR_RUN)
+  return markMath(text).split(LTR_RUN)
     .map((part, i) => {
       if (!(i % 2)) return esc(part);
       // A term or a number stays one piece. A whole English sentence is not a
@@ -96,7 +132,10 @@ export function isoText(text) {
       const long = part.length > 32 || part.split(' ').length > 4;
       return '<bdi dir="ltr" style="unicode-bidi:isolate' + (long ? '' : ';white-space:nowrap') + '">' + esc(part) + '</bdi>';
     })
-    .join('');
+    .join('')
+    .replace(/\u0001\u0003/g, '<span class="math math-s" dir="ltr">')
+    .replace(/\u0001\u0004/g, '<span class="math" dir="ltr">')
+    .replace(/\u0002/g, '</span>');
 }
 
 function paragraphs(lines) {
