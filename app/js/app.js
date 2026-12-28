@@ -338,16 +338,16 @@ function paintLec() {
           <button class="btn btn-sm del" id="lec-del">Delete</button></div>
       </div>
       <div class="anscol">
-        <div class="anshead"><span class="h">Recent answers</span><span class="faint" style="font-size:11.5px">${asked.length ? 'from this lecture only' : 'none yet'}</span></div>
+        <div class="anshead"><span class="h">Recent answers</span><span class="faint" style="font-size:11.5px">${asked.length ? 'this lecture first' : 'none yet'}</span></div>
         <div id="lec-answers">${asked.length
           ? asked.map(ansHTML).join('')
           : `<div class="ansempty">No questions yet. Ask below and the answer comes from this lecture's own lines, with the line it came from.</div>`}</div>
         <div class="askwrap">
           <form class="ask" id="lec-ask" autocomplete="off">
-            <input id="lec-ask-input" dir="auto" placeholder="Ask this lecture — answers come only from its ${real || 'own'} sources">
+            <input id="lec-ask-input" dir="auto" placeholder="Ask this lecture — anything, and it says where the answer came from">
             <button type="submit">Ask</button>
           </form>
-          <div class="asknote">Answers come from these sources only. Nothing outside the notebook is used.</div>
+          <div class="asknote">The lecture answers first. When it does not cover the question, the answer comes from the model and says so.</div>
         </div>
       </div>`;
     $('#lec-open').addEventListener('click', () => openBook(sel));
@@ -1297,7 +1297,7 @@ const ASK_COPY = {
     ]
   },
   en: {
-    lede: 'Ask in plain English. The answer comes from this lecture only, and the line it came from sits under it.',
+    lede: 'Ask in plain English. The lecture answers first, the line it came from sits under the answer, and an answer that went outside the lecture says so.',
     ph: 'Ask anything about this lecture',
     ask: 'Ask',
     hint: 'Try one of these',
