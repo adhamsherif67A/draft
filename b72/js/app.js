@@ -38,6 +38,10 @@ function swapArtwork() {
   document.querySelectorAll('img[data-art]').forEach((img) => {
     img.src = artPath(img.dataset.art);
   });
+  document.querySelectorAll('img[data-hlockup]').forEach((img) => {
+    const want = dark ? 'assets/header-lockup-dark.svg' : 'assets/header-lockup.svg';
+    if (!img.src.endsWith(want.split('/').pop())) img.src = want;
+  });
   document.querySelectorAll('img[data-mark]').forEach((img) => {
     const want = dark ? 'assets/mark-dark.svg' : 'assets/mark.svg';
     if (!img.src.endsWith(want.split('/').pop())) img.src = want;
