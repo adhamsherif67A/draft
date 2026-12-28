@@ -5,6 +5,7 @@ import { traceProfile, selfIntersects } from './outline.js';
 import { savePart, parts } from './parts.js';
 import { askProxy } from './proxy.js';
 import { parseSolids, isoSvg, SOLID_NAME } from './solids.js';
+import { T } from './i18n.js';
 
 let renderer, scene, camera, controls, group, ground, mesh, edges;
 let typedSpec = null, readSpec = null, shapeOverride = null, unit = 'mm';
@@ -528,7 +529,7 @@ function paintStack() {
   const host = $('#draw-stack'), list = $('#dstack-list'), n = $('#dstack-n');
   if (!host || !list) return;
   host.hidden = !drawStack.prompts.length;
-  if (n) n.textContent = drawStack.prompts.length === 1 ? '1 prompt' : drawStack.prompts.length + ' prompts, in order';
+  if (n) n.textContent = drawStack.prompts.length === 1 ? '1 ' + T('prompt') : drawStack.prompts.length + ' ' + T('prompts, in order');
   list.innerHTML = drawStack.prompts.map((p, i) =>
     '<li class="dstack-i"><span class="n">' + (i + 1) + '</span>' +
     '<input class="t" data-stack-edit="' + i + '" value="' + escAttr(p.t) + '" spellcheck="false" ' +
@@ -542,7 +543,7 @@ function paintStack() {
       if (!v || !drawStack.prompts[i] || drawStack.prompts[i].t === v) return;
       drawStack.prompts[i].t = v;
       saveStack();
-      replayStack('Edited prompt ' + (i + 1));
+      replayStack(T('Edited prompt {n}').replace('{n}', i + 1));
     };
     inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); commit(); inp.blur(); } });
     inp.addEventListener('blur', commit);
@@ -550,7 +551,7 @@ function paintStack() {
   list.querySelectorAll('[data-stack-del]').forEach((b) => b.addEventListener('click', () => {
     drawStack.prompts.splice(Number(b.dataset.stackDel), 1);
     saveStack();
-    replayStack('Removed a prompt');
+    replayStack(T('Removed a prompt'));
   }));
 }
 
@@ -588,8 +589,9 @@ function replayStack(why) {
     tick.className = 'tick';
     tick.textContent = '✓';
     status.appendChild(tick);
-    status.appendChild(document.createTextNode(' ' + (why ? why + '. ' : '') + 'Rebuilt from ' +
-      drawStack.prompts.length + (drawStack.prompts.length === 1 ? ' prompt' : ' prompts') + ', in order.'));
+    const nP = drawStack.prompts.length;
+    const rebuilt = T(nP === 1 ? 'Rebuilt from 1 prompt, in order.' : 'Rebuilt from {n} prompts, in order.').replace('{n}', nP);
+    status.appendChild(document.createTextNode(' ' + (why ? why + '. ' : '') + rebuilt));
     status.classList.add('ok');
   }
 }
@@ -776,7 +778,7 @@ function build() {
   lastCheck = check.ok ? { ok: true, at: new Date().toISOString() } : { ok: false, why: check.problems[0] };
   if (!check.ok) {
     clearModel();
-    refused = 'The part did not come out right: ' + check.problems[0] + '.';
+    refused = T('The part did not come out right:') + ' ' + check.problems[0] + '.';
     updateCaption();
     return;
   }
@@ -899,12 +901,12 @@ function updateCaption() {
   if (note) {
     const src = spec.from || {};
     const bits = [];
-    const label = { L: 'length', H: 'height', T: 'thickness', d: 'hole Ø', n: 'holes' };
+    const label = { L: T('length'), H: T('height'), T: T('thickness'), d: T('hole Ø'), n: T('holes') };
     const bySrc = { typed: [], read: [], example: [] };
     for (const k of ['L', 'H', 'T', 'd', 'n']) if (src[k]) bySrc[src[k]].push(label[k] + ' ' + spec[k]);
-    if (bySrc.typed.length) bits.push('from your line: ' + bySrc.typed.join(', '));
-    if (bySrc.read.length) bits.push('read from the drawing: ' + bySrc.read.join(', '));
-    if (bySrc.example.length) bits.push('example values: ' + bySrc.example.join(', '));
+    if (bySrc.typed.length) bits.push(T('from your line:') + ' ' + bySrc.typed.join(', '));
+    if (bySrc.read.length) bits.push(T('read from the drawing:') + ' ' + bySrc.read.join(', '));
+    if (bySrc.example.length) bits.push(T('example values:') + ' ' + bySrc.example.join(', '));
     note.textContent = profileNote ? (profileNote + (bits.length ? ' · ' + bits.join(' · ') : '')) : bits.join(' · ');
     note.classList.toggle('ok', !!profileNote || bySrc.typed.length > 0 || bySrc.read.length > 0);
   }

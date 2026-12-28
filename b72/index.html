@@ -30,7 +30,7 @@
      build what it is, and reloads once when it is not this one. Offline it does
      nothing at all, so the app still works with the connection cut. */
   (function () {
-    var BUILD = '84';
+    var BUILD = '85';
     window.__BUILD = BUILD;
     var SEEN = 'draft.reloadedFor';
     function check() {
@@ -49,10 +49,10 @@
     window.addEventListener('focus', check);
   })();
 </script>
-<link rel="stylesheet" href="css/draft.css?v=84">
-<link rel="stylesheet" href="css/ask.css?v=84">
-<link rel="stylesheet" href="css/shelf.css?v=84">
-<link rel="stylesheet" href="css/look-b.css?v=84">
+<link rel="stylesheet" href="css/draft.css?v=85">
+<link rel="stylesheet" href="css/ask.css?v=85">
+<link rel="stylesheet" href="css/shelf.css?v=85">
+<link rel="stylesheet" href="css/look-b.css?v=85">
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
 <link rel="icon" type="image/png" sizes="32x32" href="assets/datum-favicon-32.png">
 <link rel="icon" type="image/png" sizes="48x48" href="assets/datum-favicon-48.png">
@@ -72,7 +72,7 @@
     <div class="wrap">
       <header class="dtop dtop-slim">
         <button class="brand" data-go="home" type="button" aria-label="Datum">
-          <img class="lockup-h" data-hlockup src="assets/header-lockup.svg?v=84" alt="Datum" width="91" height="26" draggable="false">
+          <img class="lockup-h" data-hlockup src="assets/header-lockup.svg?v=85" alt="Datum" width="91" height="26" draggable="false">
         </button>
         <div class="dtop-r">
           <span class="net" id="net"></span>
@@ -82,7 +82,7 @@
         </div>
       </header>
       <div class="demo" id="demo-strip">
-        <button class="btn btn-primary" id="play-demo" type="button">شغّل الديمو &middot; 40 ثانية</button>
+        <button class="btn btn-primary" id="play-demo" type="button"><span>شغّل الديمو</span> <span>&middot; 40 ثانية</span></button>
       </div>
       <div class="doors" id="doors"></div>
       <div class="dfoot">
@@ -514,7 +514,7 @@
     <div class="hrule"></div>
     <div class="draw">
       <div class="kicker">Drawing tool</div>
-      <h1 class="hl2">From paper<br>to <em>part.</em></h1>
+      <h1 class="hl2" id="draw-hl">From paper<br>to <em>part.</em></h1>
       <p class="lede">Photograph the drawing, dimensions and all, or type the numbers. The model comes back beside it, ready to open in SolidWorks.</p>
 
       <div class="panels">
@@ -616,6 +616,6 @@
   </div>
 </div>
 
-<script type="module" src="js/app.js?v=84"></script>
+<script type="module" src="js/app.js?v=85"></script>
 </body>
 </html>

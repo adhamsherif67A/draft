@@ -7,6 +7,7 @@ import { partSVG } from './geometry.js';
 import { parts, renamePart, removePart } from './parts.js';
 import { mmss } from './text.js';
 import { termsFrom } from './terms.js';
+import { mountLang, applyAll, T, getLang } from './i18n.js';
 
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
@@ -172,19 +173,19 @@ function lecSources(l) {
   const out = [];
   const mins = lecMinutes(l);
   const lines = Array.isArray(l.segments) ? l.segments.length : 0;
-  if (mins) out.push(['REC', 'Lecture recording', mins + ' min']);
+  if (mins) out.push(['REC', T('Lecture recording'), mins + ' ' + T('min')]);
   if (l.source) {
     const ext = (String(l.source).split('.').pop() || '').toLowerCase();
     const kind = ext === 'pdf' ? 'PDF' : (ext === 'pptx' ? 'DECK' : (ext === 'docx' ? 'DOC' : (ext === 'md' || ext === 'txt' ? 'NOTE' : 'FILE')));
     out.push([kind, shortName(l.source), lines ? lines + ' lines read' : 'imported']);
   }
-  if (lines) out.push(['TXT', 'Transcript', lines + ' lines']);
+  if (lines) out.push(['TXT', T('Transcript'), lines + ' ' + T('lines')]);
   if (!out.length) out.push(['—', 'No sources yet', '']);
   return out;
 }
 function lecMetaLine(l) {
   const mins = lecMinutes(l);
-  return [l.code || l.course || 'Lecture', fmtBookDate(l.date), mins ? mins + ' min' : null].filter(Boolean).join(' · ');
+  return [l.code || l.course || T('Lecture'), fmtBookDate(l.date), mins ? mins + ' ' + T('min') : null].filter(Boolean).join(' · ');
 }
 /* Which of the two answered: the model, or the lecture's own lines. Every
    answer says it plainly, in the same place, so it can never be mistaken. */
@@ -219,7 +220,7 @@ function ansHTML(a, i) {
     (a.by ? `<div class="by" dir="auto">${escapeHtml(byLabel(null, a.by))}</div>` : '') +
     `<div class="foot">` +
       (a.cite ? `<span class="chip" dir="ltr">${escapeHtml(a.cite)}</span>` : '') +
-      `<span class="open">Open${n > 1 ? ' · ' + n + ' lines' : ''} ›</span>` +
+      `<span class="open">${T('Open')}${n > 1 ? ' · ' + n + ' ' + T('lines') : ''} ›</span>` +
     `</div></div>`;
 }
 
@@ -234,14 +235,14 @@ function paintDoors() {
 
   const lecInside = all.length
     ? all.slice(0, 3).map(l => `<button class="it" data-open-lec="${l.id}">` +
-        `<span class="r">${escapeHtml(l.title || 'Lecture')}</span>` +
-        `<span class="m">${escapeHtml([fmtBookDate(l.date), lecSources(l).filter(x => x[0] !== '—').length + ' sources'].filter(Boolean).join(' · '))}</span></button>`).join('')
-    : '<div class="none">Nothing recorded yet. A lecture you record or add lands here as its own notebook.</div>';
+        `<span class="r">${escapeHtml(l.title || T('Lecture'))}</span>` +
+        `<span class="m"><bdi>${escapeHtml(fmtBookDate(l.date) || '')}</bdi> · <bdi>${lecSources(l).filter(x => x[0] !== '—').length}</bdi> ${T('sources')}</span></button>`).join('')
+    : '<div class="none">' + T('Nothing recorded yet. A lecture you record or add lands here as its own notebook.') + '</div>';
   const dwgInside = list.length
     ? list.slice(0, 3).map(p => `<button class="it" data-open-part="${p.id}">` +
-        `<span class="r">${escapeHtml(p.name || 'Part')}</span>` +
-        `<span class="m">${Math.round(p.L)} × ${Math.round(p.H)} × ${Math.round(p.T)} mm</span></button>`).join('')
-    : '<div class="none">No sheets yet. A drawing you trace becomes a part here, with its size and its checker result.</div>';
+        `<span class="r">${escapeHtml(p.name || T('Part'))}</span>` +
+        `<span class="m"><bdi>${Math.round(p.L)} × ${Math.round(p.H)} × ${Math.round(p.T)} mm</bdi></span></button>`).join('')
+    : '<div class="none">' + T('No sheets yet. A drawing you trace becomes a part here, with its size and its checker result.') + '</div>';
 
   // A count that changed moves into its new value instead of snapping.
   const before = window.__doorCounts || {};
@@ -252,24 +253,24 @@ function paintDoors() {
   doors.innerHTML = `
     <div class="door" data-door="lec" role="button" tabindex="0" aria-label="Open lectures">
       <div class="dcover"><img data-art="cover-lectures" src="${artPath('cover-lectures')}" alt="" width="640" height="200" draggable="false"></div>
-      <h2>Lectures <span class="n${lecPop}">${all.length}</span></h2>
-      <div class="count">${all.length ? mins + (mins === 1 ? ' minute recorded · ' : ' minutes recorded · ') : ''}every source stays with its lecture</div>
-      <p>Each lecture is its own notebook: the recording, whatever you added to it, and every answer it has given, with the line it came from.</p>
-      <div class="inside"><div class="lbl">Inside</div>${lecInside}</div>
+      <h2>${T('Lectures')} <span class="n${lecPop}"><bdi>${all.length}</bdi></span></h2>
+      <div class="count">${all.length ? '<bdi>' + mins + '</bdi> ' + T(mins === 1 ? 'minute recorded' : 'minutes recorded') + ' · ' : ''}${T('every source stays with its lecture')}</div>
+      <p>${T('Each lecture is its own notebook: the recording, whatever you added to it, and every answer it has given, with the line it came from.')}</p>
+      <div class="inside"><div class="lbl">${T('Inside')}</div>${lecInside}</div>
       <div class="go">
-        <button class="btn btn-primary" data-door="lec">Open lectures</button>
-        <button class="btn" data-door-act="record">Record a lecture</button>
+        <button class="btn btn-primary" data-door="lec">${T('Open lectures')}</button>
+        <button class="btn" data-door-act="record">${T('Record a lecture')}</button>
       </div>
     </div>
     <div class="door" data-door="dwg" role="button" tabindex="0" aria-label="Open drawings">
       <div class="dcover"><img data-art="cover-drawings" src="${artPath('cover-drawings')}" alt="" width="640" height="200" draggable="false"></div>
-      <h2>Drawings <span class="n${dwgPop}">${list.length}</span></h2>
-      <div class="count">${list.length ? `${list.length} sheet${list.length === 1 ? '' : 's'} · ` + (ok ? `${ok} part${ok === 1 ? '' : 's'} built and checked` : 'not checked yet') : 'no sheets yet · a photo becomes a part'}</div>
-      <p>A photo of a dimensioned drawing becomes a part you can turn over, check, and take into SolidWorks. The sheet keeps its own size and its own history.</p>
-      <div class="inside"><div class="lbl">Inside</div>${dwgInside}</div>
+      <h2>${T('Drawings')} <span class="n${dwgPop}"><bdi>${list.length}</bdi></span></h2>
+      <div class="count">${list.length ? '<bdi>' + list.length + '</bdi> ' + T(list.length === 1 ? 'sheet' : 'sheets') + ' · ' + (ok ? '<bdi>' + ok + '</bdi> ' + T(ok === 1 ? 'part built and checked' : 'parts built and checked') : T('not checked yet')) : T('no sheets yet · a photo becomes a part')}</div>
+      <p>${T('A photo of a dimensioned drawing becomes a part you can turn over, check, and take into SolidWorks. The sheet keeps its own size and its own history.')}</p>
+      <div class="inside"><div class="lbl">${T('Inside')}</div>${dwgInside}</div>
       <div class="go">
-        <button class="btn btn-primary" data-door="dwg">Open drawings</button>
-        <button class="btn" data-door-act="trace">Trace a drawing</button>
+        <button class="btn btn-primary" data-door="dwg">${T('Open drawings')}</button>
+        <button class="btn" data-door-act="trace">${T('Trace a drawing')}</button>
       </div>
     </div>`;
 
@@ -310,8 +311,8 @@ function paintLec() {
   const mins = all.length ? Math.max(1, minsRaw) : 0;
   if (meta) {
     meta.textContent = all.length
-      ? `${all.length} notebook${all.length === 1 ? '' : 's'} · ${mins} minute${mins === 1 ? '' : 's'} · every source stays with its lecture`
-      : 'no lectures yet';
+      ? `${all.length} ${T('notebook')} · ${mins} ${T(mins === 1 ? 'minute' : 'minutes')} · ${T('every source stays with its lecture')}`
+      : T('no lectures yet');
   }
   if (!all.find(l => l.id === selLecId)) selLecId = all.length ? all[0].id : null;
 
@@ -319,19 +320,19 @@ function paintLec() {
     const srcs = lecSources(l).filter(x => x[0] !== '—');
     const nAns = (l.askLog || []).length;
     return `<button class="lec${l.id === selLecId ? ' on' : ''}" data-lec="${l.id}">
-      <div class="nm">${escapeHtml(l.title || 'Lecture')}</div>
+      <div class="nm">${escapeHtml(l.title || T('Lecture'))}</div>
       <div class="sub">${escapeHtml(lecMetaLine(l))}</div>
       <div class="strip">${srcs.slice(0, 3).map(x => `<span class="chip${x[0] === 'REC' ? ' chip-accent' : ''}">${escapeHtml(x[0])}</span>`).join('')}</div>
-      <div class="n">${srcs.length} source${srcs.length === 1 ? '' : 's'} · ${nAns} answer${nAns === 1 ? '' : 's'}</div>
+      <div class="n"><bdi>${srcs.length}</bdi> ${T(srcs.length === 1 ? 'source' : 'sources')} · <bdi>${nAns}</bdi> ${T(nAns === 1 ? 'answer' : 'answers')}</div>
     </button>`;
-  }).join('') + `<button class="lec new" id="lec-new">+ Record or add a lecture</button>`;
+  }).join('') + `<button class="lec new" id="lec-new">+ ${T('Record or add a lecture')}</button>`;
 
   const sel = all.find(l => l.id === selLecId);
   if (!sel) {
     work.style.gridTemplateColumns = '1fr';
     work.innerHTML = `<div class="srcpanel">
       <h3>Nothing open yet</h3>
-      <div class="ansempty">Record a lecture, or add one from a file, and it lands on the shelf above as its own notebook. Everything you ask it is answered from that lecture's own sources, and nothing else.</div>
+      <div class="ansempty">${T("Record a lecture, or add one from a file, and it lands on the shelf above as its own notebook. Everything you ask it is answered from that lecture's own sources, and nothing else.")}</div>
     </div>`;
   } else {
     work.style.gridTemplateColumns = '';
@@ -348,16 +349,16 @@ function paintLec() {
           <button class="btn btn-sm del" id="lec-del">Delete</button></div>
       </div>
       <div class="anscol">
-        <div class="anshead"><span class="h">Recent answers</span><span class="faint" style="font-size:11.5px">${asked.length ? 'this lecture first' : 'none yet'}</span></div>
+        <div class="anshead"><span class="h">Recent answers</span><span class="faint" style="font-size:11.5px">${asked.length ? T('this lecture first') : T('none yet')}</span></div>
         <div id="lec-answers">${asked.length
           ? asked.map(ansHTML).join('')
           : `<div class="ansempty">No questions yet. Ask below and the answer comes from this lecture's own lines, with the line it came from.</div>`}</div>
         <div class="askwrap">
           <form class="ask" id="lec-ask" autocomplete="off">
-            <input id="lec-ask-input" dir="auto" placeholder="Ask this lecture — anything, and it says where the answer came from">
+            <input id="lec-ask-input" dir="auto" placeholder="${T('Ask this lecture — anything, and it says where the answer came from')}">
             <button type="submit">Ask</button>
           </form>
-          <div class="asknote">The lecture answers first. When it does not cover the question, the answer comes from the model and says so.</div>
+          <div class="asknote">${T('The lecture answers first. When it does not cover the question, the answer comes from the model and says so.')}</div>
         </div>
       </div>`;
     $('#lec-open').addEventListener('click', () => openBook(sel));
@@ -923,7 +924,7 @@ function startRecording(meta) {
   $('#transcript').innerHTML = '';
   $('#rec-meta').innerHTML = [meta.course, meta.code, meta.title].filter(Boolean)
     .map(t => `<span>${escapeHtml(t)}</span>`).join('<span class="sep"></span>');
-  $('#foot-right').innerHTML = 'Becomes a book — <b>' + escapeHtml([meta.course, meta.title].filter(Boolean).join(', ')) + '</b>';
+  $('#foot-right').innerHTML = T('Becomes a book') + ' — <b>' + escapeHtml([meta.course, meta.title].filter(Boolean).join(', ')) + '</b>';
   $('#rec-timer').textContent = '00:00:00';
   $('#rec-state').textContent = 'Recording';
   $('#rec-dot').style.display = '';
@@ -1175,11 +1176,11 @@ async function playDemo() {
 
 async function playScript() {
   const D = await import('./demo.js');
-  $('#btn-engine').textContent = 'Demo';
+  $('#btn-engine').textContent = T('Demo');
   $('#btn-lang').textContent = rec.lang === 'ar' ? 'AR' : 'EN';
   $('#mic-label').innerHTML = 'Microphone \u00b7 <b>off</b>';
   const hint = $('#rec-hint');
-  if (hint) hint.textContent = 'Demo \u2014 a lecture plays itself, the same way every time. The microphone is off.';
+  if (hint) hint.textContent = T('Demo — a lecture plays itself, the same way every time. The microphone is off.');
   D.drive({
     line: (t) => onLine({ text: t }),
     rms: (v) => onRms(v),
@@ -2278,17 +2279,22 @@ function renderSources(lec) {
   const n = document.querySelector('#ask-side-n');
   if (!box) return;
   const secs = Number(lec && lec.duration) || 0;
-  const mins = secs ? Math.max(1, Math.round(secs / 60)) + ' min' : '';
+  const mins = secs ? Math.max(1, Math.round(secs / 60)) + ' ' + T('min') : '';
   const segs = (lec && lec.segments ? lec.segments.length : 0);
   if (n) n.textContent = '1';
   box.innerHTML =
     '<div class="src used">' +
       '<span class="k">REC</span>' +
       '<span class="t">' + (lec && lec.title ? lec.title : 'Lecture') +
-        '<span class="m">' + [mins, segs ? segs + ' lines' : ''].filter(Boolean).join(' · ') + '</span>' +
+        '<span class="m">' + [mins, segs ? segs + ' ' + T('lines') : ''].filter(Boolean).join(' · ') + '</span>' +
       '</span>' +
     '</div>';
 }
+
+/* The interface has one language at a time, switched in the header. Mounted once
+   the page exists; the observer in i18n.js then covers every panel that is built
+   later, so a screen rendered after a click is translated as it appears. */
+try { mountLang(); } catch (e) { console.warn('lang', e); }
 
 /* ---------- first run: the stand never opens on an empty page ---------- */
 (async function firstRun() {

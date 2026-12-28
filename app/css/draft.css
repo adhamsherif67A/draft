@@ -589,3 +589,21 @@ html[data-theme="dark"] .theme-tgl .dot::after{opacity:0}
 #screen-drawai .ai-size-edit input{width:74px;font:inherit;font-size:12px;padding:6px 8px;border:1px solid var(--rule);
   border-radius:3px;background:var(--paper);color:var(--ink)}
 #screen-drawai .ai-size-edit .ai-mm{color:var(--faint)}
+
+/* the language switch: same weight as the theme switch beside it */
+.lang-tgl{background:none;border:0;padding:0;cursor:pointer;font-size:10px;letter-spacing:.18em;text-transform:uppercase;font-weight:500;color:var(--muted)}
+.lang-tgl:hover{color:var(--ink)}
+
+/* ---------- right to left: the layout mirrors, the geometry does not ---------- */
+html[dir="rtl"] body{text-align:right}
+/* a drawing, a 3D view and a number are the same object in both languages:
+   they keep their own direction while the page around them mirrors */
+html[dir="rtl"] #draw-plan, html[dir="rtl"] #model-stage, html[dir="rtl"] #gl,
+html[dir="rtl"] .stage, html[dir="rtl"] .panel .ph span, html[dir="rtl"] #cap-dims,
+html[dir="rtl"] .mm, html[dir="rtl"] .num, html[dir="rtl"] code, html[dir="rtl"] .mono{direction:ltr; unicode-bidi:isolate}
+html[dir="rtl"] #draw-plan svg{direction:ltr}
+html[dir="rtl"] .dtop, html[dir="rtl"] .hdr, html[dir="rtl"] .phead, html[dir="rtl"] .dfoot,
+html[dir="rtl"] .cap, html[dir="rtl"] .dstack-h, html[dir="rtl"] .entry, html[dir="rtl"] .dims{text-align:right}
+html[dir="rtl"] .back{direction:rtl}
+html[dir="rtl"] input, html[dir="rtl"] textarea{direction:rtl; text-align:right}
+html[dir="rtl"] input[type="text"]#cad-desc{direction:rtl}
