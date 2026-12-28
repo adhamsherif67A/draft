@@ -735,8 +735,13 @@ async function runDescribe() {
     asSolid = parseSolids(desc + ' ' + last.a + ' by ' + last.b + ' by ' + last.h);
   }
   if (asSolid && asSolid.solids) {
-    drawStack.prompts.push({ t: desc, at: new Date().toISOString() });
-    saveStack();
+    // The same sentence twice is one line, not two solids on top of each other.
+    // A line already in the stack is rebuilt as it stands, never appended.
+    const key = (t) => String(t || '').trim().replace(/\s+/g, ' ').toLowerCase();
+    if (!drawStack.prompts.some((p) => key(p.t) === key(desc))) {
+      drawStack.prompts.push({ t: desc, at: new Date().toISOString() });
+      saveStack();
+    }
     replayStack('');
     return { ok: true };
     const got = applySolids(asSolid);
