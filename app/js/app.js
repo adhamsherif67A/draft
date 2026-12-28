@@ -309,7 +309,8 @@ function paintLec() {
         <h3>This lecture's sources</h3>
         ${srcs.map(([k, t, m]) => `<div class="srow"><span class="chip${k === 'REC' ? ' chip-accent' : ''}" dir="ltr">${escapeHtml(k)}</span>` +
           `<span class="t" dir="auto">${isoText(t)}</span><span class="m mono" dir="ltr">${escapeHtml(m)}</span></div>`).join('')}
-        <div class="openwrap"><button class="btn btn-sm" id="lec-open">Open notebook</button></div>
+        <div class="openwrap"><button class="btn btn-sm" id="lec-open">Open notebook</button>
+          <button class="btn btn-sm del" id="lec-del">Delete</button></div>
       </div>
       <div class="anscol">
         <div class="anshead"><span class="h">Recent answers</span><span class="faint" style="font-size:11.5px">${asked.length ? 'from this lecture only' : 'none yet'}</span></div>
@@ -324,7 +325,29 @@ function paintLec() {
           <div class="asknote">Answers come from these sources only. Nothing outside the notebook is used.</div>
         </div>
       </div>`;
-    $('#lec-open').addEventListener('click', () => openBook(sel));    $('#lec-ask').addEventListener('submit', (e) => {
+    $('#lec-open').addEventListener('click', () => openBook(sel));
+    const del = $('#lec-del');
+    if (del) {
+      let armed = false;
+      del.addEventListener('click', () => {
+        if (!armed) {
+          armed = true;
+          del.textContent = 'Delete for good?';
+          del.classList.add('armed');
+          const off = document.createElement('button');
+          off.type = 'button';
+          off.className = 'btn btn-sm';
+          off.textContent = 'Keep it';
+          off.id = 'lec-del-off';
+          del.after(off);
+          off.addEventListener('click', () => { armed = false; del.textContent = 'Delete'; del.classList.remove('armed'); off.remove(); });
+          setTimeout(() => { if (!armed) return; armed = false; del.textContent = 'Delete'; del.classList.remove('armed'); off.remove(); }, 6000);
+          return;
+        }
+        deleteLecture(sel.id);
+      });
+    }
+    $('#lec-ask').addEventListener('submit', (e) => {
       e.preventDefault();
       const box = $('#lec-ask-input');
       const q = box.value.trim();
@@ -695,6 +718,27 @@ function paintSheets() {
 
 /* the home view is the doors; kept as one name so the import and the recorder
    do not have to know which screen they land on */
+/* Removing a lecture removes the lecture: its lines, its kept questions and its
+   chat, together. Nothing is archived and nothing is left pointing at it. One
+   confirmation, on the button itself, is the only guard. */
+function deleteLecture(id) {
+  const all = lectures().filter(l => l.id !== id);
+  try { localStorage.setItem(KEY, JSON.stringify(all)); } catch (e) {}
+  const asked = askedAll();
+  if (asked && asked[id]) { delete asked[id]; try { localStorage.setItem(ASKED_KEY, JSON.stringify(asked)); } catch (e) {} }
+  try { localStorage.removeItem('draft.chat.' + id); } catch (e) {}
+  try {
+    const g = JSON.parse(localStorage.getItem(GKEY) || '{}');
+    if (g && g[id]) { delete g[id]; localStorage.setItem(GKEY, JSON.stringify(g)); }
+  } catch (e) {}
+  try { if (localStorage.getItem('draft.last') === id) localStorage.removeItem('draft.last'); } catch (e) {}
+  if (selLecId === id) selLecId = all.length ? all[0].id : null;
+  if (chat.lec && chat.lec.id === id) { chat.lec = null; chat.history = []; chat.lastLine = null; }
+  paintHome();
+  if (all.length) nav('lec', { lec: selLecId }, 'replace'); else nav('home');
+  toast('المحاضرة اتشالت.');
+}
+
 function paintHome() {
   paintDoors();
   paintLec();
