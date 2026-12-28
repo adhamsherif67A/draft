@@ -1129,7 +1129,7 @@ export function useTracedProfile(p, size, figure) {
     const img = $('#draw-img');
     if (img) img.src = figure;
     const src = $('#draw-src');
-    if (src) src.textContent = 'Drawn from your words';
+    if (src) src.textContent = T('Drawn from your words');
     const drop = $('#dropzone');
     if (drop) drop.style.display = 'none';
   }
@@ -1174,7 +1174,7 @@ export function useVectorProfile(s, figure) {
     const img = $('#draw-img');
     if (img) img.src = figure;
     const src = $('#draw-src');
-    if (src) src.textContent = 'Drawn from your words';
+    if (src) src.textContent = T('Drawn from your words');
     const drop = $('#dropzone');
     if (drop) drop.style.display = 'none';
   }

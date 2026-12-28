@@ -5,6 +5,7 @@
 // interface. Lecture lines, his questions and part names are content and are
 // never listed here.
 export const PAIRS = [
+  ['مرسومة من كلامك', 'Drawn from your words'],
   ['الأجزاء الصلبة بتتبني في تاب الرسم — فتحته ومعاه جملتك.', 'Solid parts are built on the drawing screen — opening it with your sentence.'],
   ['ورقة نضيفة. اكتب الجزء واضغط ابنِ.', 'Clean sheet. Type a part and press Build it.'],
   ['امسح الرسمة', 'Clear drawing'],
