@@ -711,10 +711,16 @@ html.cadx-lock, html.cadx-lock body{overflow:hidden}
   .cadx-params{max-height:none}
 }
 
-.cadx-view .ar-open{
+#cadx .cadx-view .ar-open{
   font:inherit;font-size:8.5px;letter-spacing:.2em;text-transform:uppercase;line-height:1;
   color:var(--accent);background:var(--bg);border:1px solid var(--rule);border-radius:var(--radius);
-  padding:7px 10px;cursor:pointer;transition:border-color .3s var(--ease),background .3s var(--ease),color .3s var(--ease);
+  padding:7px 10px;cursor:pointer;box-shadow:none;
+  transition:border-color .3s var(--ease),background .3s var(--ease),color .3s var(--ease);
 }
 .cadx-view .ar-open:hover{border-color:var(--accent);background:rgba(194,65,12,.06)}
 .cadx-view .ar-open:disabled{color:var(--faint);border-color:var(--rule-soft);cursor:default}
+
+/* one button, everywhere: the desk view entry is the same pill in the panel and
+   in the build screen, and it never shows the browser's own ring */
+.panel .ph .ar-open:focus,.cadx-view .ar-open:focus{outline:none}
+.panel .ph .ar-open:focus-visible,.cadx-view .ar-open:focus-visible{outline:2px solid var(--accent);outline-offset:2px}

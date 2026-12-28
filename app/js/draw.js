@@ -793,8 +793,11 @@ function paintParams() {
   if (!host || !rows) return;
   const items = [];
   if (solidStack && solidStack.length) {
+    const many = solidStack.length > 1;
     solidStack.forEach((s, i) => {
-      const name = (SOLID_NAME[s.shape] && SOLID_NAME[s.shape].en) || 'Part';
+      const base = (SOLID_NAME[s.shape] && SOLID_NAME[s.shape].en) || 'Part';
+      const tag = !many ? '' : (solidStack.length === 2 ? T(i === 0 ? 'Base' : 'Top') : '#' + (i + 1));
+      const name = tag ? tag + ' · ' + base : base;
       ['a', 'b', 'h'].forEach((k) => {
         if (s.shape === 'cyl' && k === 'b') return;          // a cylinder is round: one width
         items.push({ i, k, name, label: PARAM_ROWS[k].en, v: s[k], max: 300 });

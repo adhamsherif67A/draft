@@ -228,6 +228,20 @@ function ansHTML(a, i) {
 }
 
 /* ---------- home: two doors, each holding what is actually inside ---------- */
+/* the build screen from the home door: the drawing screen loads first, then the
+   sheet opens over it, so the two share one geometry layer */
+async function openBuild() {
+  nav('draw');
+  await new Promise((r) => setTimeout(r, 280));
+  try {
+    const m = await import('./cad.js?v=' + (window.__BUILD || '0'));
+    m.initCad();
+    const sheet = document.getElementById('cadx');
+    if (sheet) sheet.classList.add('on');
+    document.documentElement.classList.add('cadx-lock');
+  } catch (e) { console.warn('build screen', e); }
+}
+
 function paintDoors() {
   const all = lectures(), list = parts();
   const doors = $('#doors');
@@ -275,11 +289,23 @@ function paintDoors() {
         <button class="btn btn-primary" data-door="dwg">${T('Open drawings')}</button>
         <button class="btn" data-door-act="trace">${T('Trace a drawing')}</button>
       </div>
+    </div>
+    <div class="door" data-door="build" role="button" tabindex="0" aria-label="Open the build screen">
+      <div class="dcover"><img data-art="cover-drawings" src="${artPath('cover-drawings')}" alt="" width="640" height="200" draggable="false"></div>
+      <h2>${T('Build')}</h2>
+      <div class="count">${T('say the part, then move its numbers')}</div>
+      <p>${T('A chat on one side and the part on the other: describe it once, then drag or type any dimension and watch the model and its drawing follow, and open it on the desk in AR from the same screen.')}</p>
+      <div class="inside"><div class="lbl">${T('Inside')}</div><button class="it" data-door="build">${T('The build screen')}</button></div>
+      <div class="go">
+        <button class="btn btn-primary" data-door="build">${T('Open build')}</button>
+      </div>
     </div>`;
 
   doors.querySelectorAll('[data-door]').forEach(b => b.addEventListener('click', (e) => {
     e.stopPropagation();
-    nav(b.dataset.door === 'lec' ? 'lec' : 'sheets');
+    const g = b.dataset.door;
+    if (g === 'build') { openBuild(); return; }
+    nav(g === 'lec' ? 'lec' : 'sheets');
   }));
   doors.querySelectorAll('[data-door-act]').forEach(b => b.addEventListener('click', (e) => {
     e.stopPropagation();

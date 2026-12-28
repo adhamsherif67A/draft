@@ -286,8 +286,12 @@ function paintParams() {
     return;
   }
   const items = [];
+  const many = solids.length > 1;
   solids.forEach((s, i) => {
-    const name = T((SOLID_NAME[s.shape] && SOLID_NAME[s.shape].en) || 'Part');
+    const base = T((SOLID_NAME[s.shape] && SOLID_NAME[s.shape].en) || 'Part');
+    // with more than one solid the rows have to say which solid they belong to
+    const tag = !many ? '' : (solids.length === 2 ? T(i === 0 ? 'Base' : 'Top') : '#' + (i + 1));
+    const name = tag ? tag + ' · ' + base : base;
     ['a', 'b', 'h'].forEach((k) => {
       if (s.shape === 'cyl' && k === 'b') return;
       items.push({ i, k, name, label: ROWS[k], v: s[k] });

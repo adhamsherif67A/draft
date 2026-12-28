@@ -347,6 +347,13 @@ export const PAIRS = [
   ['غيّر رقم، والرسمة والموديل يتبعوه. ما بيسألش تاني.', 'Change a number and the drawing and the model follow. Nothing is asked again.'],
   ['اتعدلت بالإيد. الرسمة والموديل بيتبعوا الأرقام دي.', 'Edited by hand. The drawing and the model follow these numbers.'],
   ['العرض', 'width'],
+  /* ---- the build door ---- */
+  ['القاعدة', 'Base'],
+  ['اللي فوق', 'Top'],
+  ['قول الجزء، وبعدين حرّك أرقامه', 'say the part, then move its numbers'],
+  ['محادثة على ناحية والقطعة على الناحية التانية: قولها مرة، وبعدين اسحب أو اكتب أي مقاس وشوف الموديل والرسمة بيتبعوه، وافتحها على المكتب بـ AR من نفس الشاشة.', 'A chat on one side and the part on the other: describe it once, then drag or type any dimension and watch the model and its drawing follow, and open it on the desk in AR from the same screen.'],
+  ['شاشة البناء', 'The build screen'],
+  ['افتح البناء', 'Open build'],
   /* ---- the chat build screen ---- */
   ['ابنِ', 'Build'],
   ['إنت', 'You'],
