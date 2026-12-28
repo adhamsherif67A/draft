@@ -30,7 +30,7 @@
      build what it is, and reloads once when it is not this one. Offline it does
      nothing at all, so the app still works with the connection cut. */
   (function () {
-    var BUILD = '78';
+    var BUILD = '79';
     window.__BUILD = BUILD;
     var SEEN = 'draft.reloadedFor';
     function check() {
@@ -49,10 +49,10 @@
     window.addEventListener('focus', check);
   })();
 </script>
-<link rel="stylesheet" href="css/draft.css?v=78">
-<link rel="stylesheet" href="css/ask.css?v=78">
-<link rel="stylesheet" href="css/shelf.css?v=78">
-<link rel="stylesheet" href="css/look-b.css?v=78">
+<link rel="stylesheet" href="css/draft.css?v=79">
+<link rel="stylesheet" href="css/ask.css?v=79">
+<link rel="stylesheet" href="css/shelf.css?v=79">
+<link rel="stylesheet" href="css/look-b.css?v=79">
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
 <link rel="icon" type="image/png" sizes="32x32" href="assets/datum-favicon-32.png">
 <link rel="icon" type="image/png" sizes="48x48" href="assets/datum-favicon-48.png">
@@ -518,7 +518,7 @@
     <div class="hrule"></div>
     <div class="draw">
       <div class="kicker">Drawing tool</div>
-      <h1>From paper to part</h1>
+      <h1 class="hl2">From paper<br>to <em>part.</em></h1>
       <p class="lede">Photograph the drawing, dimensions and all, or type the numbers. The model comes back beside it, ready to open in SolidWorks.</p>
 
       <div class="panels">
@@ -614,6 +614,6 @@
   </div>
 </div>
 
-<script type="module" src="js/app.js?v=78"></script>
+<script type="module" src="js/app.js?v=79"></script>
 </body>
 </html>

@@ -239,10 +239,16 @@ function paintDoors() {
         `<span class="m">${Math.round(p.L)} × ${Math.round(p.H)} × ${Math.round(p.T)} mm</span></button>`).join('')
     : '<div class="none">No sheets yet. A drawing you trace becomes a part here, with its size and its checker result.</div>';
 
+  // A count that changed moves into its new value instead of snapping.
+  const before = window.__doorCounts || {};
+  const pop = (k, v) => (before[k] != null && before[k] !== v) ? ' pop' : '';
+  const lecPop = pop('lec', all.length), dwgPop = pop('dwg', list.length);
+  window.__doorCounts = { lec: all.length, dwg: list.length };
+
   doors.innerHTML = `
     <div class="door" data-door="lec" role="button" tabindex="0" aria-label="Open lectures">
       <div class="dcover"><img data-art="cover-lectures" src="${artPath('cover-lectures')}" alt="" width="640" height="200" draggable="false"></div>
-      <h2>Lectures <span class="n">${all.length}</span></h2>
+      <h2>Lectures <span class="n${lecPop}">${all.length}</span></h2>
       <div class="count">${all.length ? mins + (mins === 1 ? ' minute recorded · ' : ' minutes recorded · ') : ''}every source stays with its lecture</div>
       <p>Each lecture is its own notebook: the recording, whatever you added to it, and every answer it has given, with the line it came from.</p>
       <div class="inside"><div class="lbl">Inside</div>${lecInside}</div>
@@ -253,7 +259,7 @@ function paintDoors() {
     </div>
     <div class="door" data-door="dwg" role="button" tabindex="0" aria-label="Open drawings">
       <div class="dcover"><img data-art="cover-drawings" src="${artPath('cover-drawings')}" alt="" width="640" height="200" draggable="false"></div>
-      <h2>Drawings <span class="n">${list.length}</span></h2>
+      <h2>Drawings <span class="n${dwgPop}">${list.length}</span></h2>
       <div class="count">${list.length ? `${list.length} sheet${list.length === 1 ? '' : 's'} · ` + (ok ? `${ok} part${ok === 1 ? '' : 's'} built and checked` : 'not checked yet') : 'no sheets yet · a photo becomes a part'}</div>
       <p>A photo of a dimensioned drawing becomes a part you can turn over, check, and take into SolidWorks. The sheet keeps its own size and its own history.</p>
       <div class="inside"><div class="lbl">Inside</div>${dwgInside}</div>

@@ -495,6 +495,14 @@ function applySpec(got) {
   return { ok: true, L: spec.L, H: spec.H, T: spec.T };
 }
 
+function nudge(el) {
+  if (!el) return;
+  el.classList.remove('shake');
+  void el.offsetWidth;   // restart the animation if it is already running
+  el.classList.add('shake');
+  setTimeout(() => el.classList.remove('shake'), 420);
+}
+
 async function runDescribe() {
   const input = $('#cad-desc');
   const status = $('#cad-status');
@@ -517,12 +525,23 @@ async function runDescribe() {
     if (got) { built = applySpec(got); how = 'the numbers in your sentence'; }
   }
   if (built && built.ok) {
-    say('Built from ' + how + ': ' + fmt(built.L) + ' × ' + fmt(built.H) + ' × ' + fmt(built.T) + ' mm, closed and checked.', true);
+    // A finished part gets its own small check, so the eye sees it landed.
+    if (status) {
+      status.textContent = '';
+      const tick = document.createElement('span');
+      tick.className = 'tick';
+      tick.textContent = '✓';
+      status.appendChild(tick);
+      status.appendChild(document.createTextNode(' Built from ' + how + ': ' +
+        fmt(built.L) + ' × ' + fmt(built.H) + ' × ' + fmt(built.T) + ' mm, closed and checked.'));
+      status.classList.add('ok');
+    }
     return;
   }
-  if (why) { say(why); return; }
-  if (built && !built.ok) { say(built.why); return; }
+  if (why) { say(why); nudge(input); return; }
+  if (built && !built.ok) { say(built.why); nudge(input); return; }
   say('Could not read that as a part. Say the shape and its numbers, like "plate 80 by 40 by 6" or "a circle radius 90 with a circle radius 60 inside it".');
+  nudge(input);
 }
 
 let lastCheck = null;
