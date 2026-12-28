@@ -98,7 +98,7 @@ html[data-theme="dark"]{
 .faint{color:var(--s-faint)}
 
 /* ---------- the two doors ---------- */
-.doors{display:grid;grid-template-columns:1fr 1fr;gap:20px;padding:26px 0 0;margin:auto 0}
+.doors{display:grid;grid-template-columns:1fr 1fr;gap:20px;padding:18px 0 0;margin:auto 0}
 .door{background:var(--s-surface);border:1px solid var(--s-line);border-radius:20px;box-shadow:var(--s-shadow);
   padding:26px 26px 22px;display:flex;flex-direction:column;text-align:left;cursor:pointer;
   transition:box-shadow .2s ease,border-color .2s ease,transform .2s ease}
@@ -334,3 +334,31 @@ html[data-theme="dark"] .lit{background:rgba(255,122,61,.22)}
 .anssheet .btn:hover{background:var(--s-surface-2)}
 .anssheet .btn.btn-primary{background:var(--s-ink);border-color:var(--s-ink);color:var(--s-bg)}
 .anssheet .btn.btn-primary:hover{background:var(--s-ink);opacity:.9}
+
+/* ---------- the mark and the name, composed as one thing ---------- */
+.dtop-slim .brand{grid-column:1;justify-self:start;display:flex;align-items:center;gap:9px;
+  background:none;border:0;padding:0;cursor:pointer;color:var(--s-ink)}
+.dtop-slim .brand .mark{width:26px;height:26px;flex:0 0 26px;border-radius:0;box-shadow:none;background:none;object-fit:contain}
+.dtop-slim .brand .word{font-family:"IBM Plex Sans","IBM Plex Sans Arabic",system-ui,sans-serif;
+  font-size:19px;font-weight:600;letter-spacing:-.02em;line-height:1;color:var(--s-ink)}
+.dtop-slim{padding:18px 0 0}
+
+/* the demo is one button, and it looks like one */
+.demo{padding:0;border:0;background:none;box-shadow:none;margin:18px 0 0;display:flex;justify-content:flex-start}
+.demo .btn{white-space:nowrap}
+
+@media (max-width:640px){
+  /* Two clean rows on a phone: the name and the two pills, then the facts.
+     Nothing wraps into a tall column, and nothing overflows off the edge. */
+  .dtop{display:grid;grid-template-columns:1fr auto auto;row-gap:10px;column-gap:8px;
+    padding:14px 0 0;justify-content:stretch}
+  .dtop-slim .brand{grid-area:1/1;justify-self:start}
+  .dtop-r{display:contents}
+  .dtop-r #net{grid-area:2/1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+    min-width:0;font-size:9px;letter-spacing:.1em}
+  .dtop-r #term-label{grid-area:2/2/2/4;justify-self:end;white-space:nowrap;font-size:11px}
+  .dtop-r .theme.plain{grid-area:1/2;justify-self:end;padding:5px 11px;font-size:11px}
+  .dtop-r .theme[data-theme-btn]{grid-area:1/3;justify-self:end;padding:5px 10px 5px 8px;font-size:11px}
+  .demo{margin:14px 0 0}
+  .demo .btn{width:100%}
+}
