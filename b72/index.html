@@ -2,6 +2,21 @@
 <html data-look="b" lang="en" data-theme="light">
 <head>
 <meta charset="utf-8">
+<script>
+  /* One address, always the current build. The app is also served from the
+     source folder and from old build folders, and an old bookmark must never
+     show an old copy: anything under this site that is not the live path goes
+     to the live path at once. */
+  (function () {
+    try {
+      var h = location.hostname, p = location.pathname;
+      if (/\.github\.io$/.test(h) && p.indexOf('/draft/') === 0 && p.indexOf('/draft/b72/') !== 0) {
+        location.replace('/draft/b72/' + location.search + location.hash);
+      }
+    } catch (e) {}
+  })();
+</script>
+
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#F4F5F6">
 <title>Datum</title>
@@ -30,7 +45,7 @@
      build what it is, and reloads once when it is not this one. Offline it does
      nothing at all, so the app still works with the connection cut. */
   (function () {
-    var BUILD = '98';
+    var BUILD = '99';
     window.__BUILD = BUILD;
     var SEEN = 'draft.reloadedFor';
     function check() {
@@ -49,10 +64,10 @@
     window.addEventListener('focus', check);
   })();
 </script>
-<link rel="stylesheet" href="css/draft.css?v=98">
-<link rel="stylesheet" href="css/ask.css?v=98">
-<link rel="stylesheet" href="css/shelf.css?v=98">
-<link rel="stylesheet" href="css/look-b.css?v=98">
+<link rel="stylesheet" href="css/draft.css?v=99">
+<link rel="stylesheet" href="css/ask.css?v=99">
+<link rel="stylesheet" href="css/shelf.css?v=99">
+<link rel="stylesheet" href="css/look-b.css?v=99">
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
 <link rel="icon" type="image/png" sizes="32x32" href="assets/datum-favicon-32.png">
 <link rel="icon" type="image/png" sizes="48x48" href="assets/datum-favicon-48.png">
@@ -72,7 +87,7 @@
     <div class="wrap">
       <header class="dtop dtop-slim">
         <button class="brand" data-go="home" type="button" aria-label="Datum">
-          <img class="lockup-h" data-hlockup src="assets/header-lockup.svg?v=98" alt="Datum" width="91" height="26" draggable="false">
+          <img class="lockup-h" data-hlockup src="assets/header-lockup.svg?v=99" alt="Datum" width="91" height="26" draggable="false">
         </button>
         <div class="dtop-r">
           <span class="net" id="net"></span>
@@ -651,6 +666,6 @@
   </div>
 </div>
 
-<script type="module" src="js/app.js?v=98"></script>
+<script type="module" src="js/app.js?v=99"></script>
 </body>
 </html>
