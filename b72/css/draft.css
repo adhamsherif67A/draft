@@ -720,11 +720,12 @@ html.cadx-lock, html.cadx-lock body{overflow:hidden}
   .cadx-b{grid-template-rows:minmax(0,1fr) minmax(0,auto)}
   .cadx-chat{min-height:0;overflow:hidden}
   .cadx-side{max-height:66vh;overflow:auto}
-  .cadx-view{min-height:320px}
+  .cadx-view{min-height:368px}
   .cadx-params{max-height:22vh}
   /* the picture that opens AR is the thing he taps: give it the room */
   .ar.ar--ql .ar-ql{min-height:170px}
   .ar.ar--ql .ar-ql img{max-height:170px}
+  .ar.ar--ql .ar-note{font-size:9.5px;line-height:1.4}
 }
 
 #cadx .cadx-view .ar-open{
