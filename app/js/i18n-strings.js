@@ -288,8 +288,8 @@ export const PAIRS = [
   ['فتحتلك الجزء في تاب الرسم — المقاس اللي القايسه والـ STL هناك.', 'The part is open in the drawing tab — the measured size and the STL are there.'],
   ['مش عارف أفتح تاب الرسم: ', 'Cannot open the drawing tab: '],
   /* ---- shelf and notebook labels ---- */
-  ['شغال من غير نت · شات البناء محتاج نت', 'Works offline · the build chat needs a connection'],
-  ['مفيش نت · شات البناء محتاجه', 'No internet · the build chat needs it'],
+  ['شغال من غير نت · الشات محتاج نت', 'Works offline · chat needs internet'],
+  ['مفيش نت · الشات محتاجه', 'No internet · chat needs it'],
   ['محاضراتك ورسماتك على اللابتوب ده · شات البناء محتاج نت', 'Lectures and drawings stay on this laptop · the build chat needs a connection'],
   ['جوه', 'Inside'],
   ['افتح المحاضرات', 'Open lectures'],

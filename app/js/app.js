@@ -1243,7 +1243,7 @@ function paintNet() {
   if (!el) return;
   const off = navigator.onLine === false;
   el.classList.toggle('off', off);
-  el.textContent = off ? 'No internet \u00b7 the build chat needs it' : 'Works offline \u00b7 the build chat needs a connection';
+  el.textContent = off ? 'No internet \u00b7 chat needs it' : 'Works offline \u00b7 chat needs internet';
 }
 window.addEventListener('online', paintNet);
 window.addEventListener('offline', paintNet);
