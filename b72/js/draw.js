@@ -29,6 +29,15 @@ export function initDraw() {
   if (clr) clr.addEventListener('click', clearDrawing);
   // the part on a real desk: its own module, loaded on the click, so the
   // drawing path never waits for a camera
+  const cadOpen = $('#cadx-open');
+  if (cadOpen) cadOpen.addEventListener('click', async () => {
+    try {
+      const m = await import('./cad.js?v=' + (window.__BUILD || '0'));
+      m.initCad();
+      document.getElementById('cadx').classList.add('on');
+      document.documentElement.classList.add('cadx-lock');
+    } catch (e) { console.warn('chat build', e); toast('The build screen could not load.'); }
+  });
   const arBtn = $('#ar-open');
   if (arBtn) arBtn.addEventListener('click', async () => {
     let ar;
@@ -206,7 +215,7 @@ function frame() {
   ground.position.y = box.min.y - 1.2;
 }
 
-function makeShape(spec) {
+export function makeShape(spec) {
   const { L, H, T, n, d } = spec;
   const shape = new THREE.Shape();
   const hx = L / 2, hy = H / 2;
