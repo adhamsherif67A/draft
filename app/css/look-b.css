@@ -172,7 +172,6 @@ html[data-look="b"] .msg.me .bubble {
   border-radius: 18px 18px 6px 18px;
 }
 html[data-look="b"] .msg .who { font-size: 9.5px; letter-spacing: .18em; margin-bottom: 5px; }
-html[data-look="b"] .ask,
 html[data-look="b"] .ask-form {
   background: var(--paper);
   border: 1px solid var(--rule-soft);
@@ -252,3 +251,11 @@ html[data-look="b"] #page-ask .ask-form button{
   background:var(--accent); color:#fff; border:0; border-radius:999px; padding:10px 18px; font-weight:600;
 }
 html[data-look="b"] #screen-chat .chat-log{background:none}
+
+/* the ask column's own wrapper is a container, not a control */
+html[data-look="b"] #page-ask .ask,
+html[data-look="b"] #screen-chat .ask{
+  background:none; border:0; border-radius:0; box-shadow:none; padding:0; display:block;
+}
+html[data-look="b"] .chat-quick{display:flex;flex-wrap:wrap;gap:8px}
+html[data-look="b"] .quizbar #quiz-start{border-radius:999px;background:var(--accent);color:#fff}
