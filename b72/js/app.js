@@ -182,6 +182,29 @@ function lecMetaLine(l) {
   const mins = lecMinutes(l);
   return [l.code || l.course || 'Lecture', fmtBookDate(l.date), mins ? mins + ' min' : null].filter(Boolean).join(' · ');
 }
+/* Which of the two answered: the model, or the lecture's own lines. Every
+   answer says it plainly, in the same place, so it can never be mistaken. */
+function byLabel(lec, by) {
+  const en = lecEn(lec);
+  if (by === 'outside') {
+    return en ? 'Answered by the model; part of this is not from the lecture.'
+              : 'الإجابة من الموديل، والجزء ده من برّه المحاضرة.';
+  }
+  if (by === 'model') {
+    return en ? 'Answered by the model, from this lecture.'
+              : 'الإجابة من الموديل، من سطور المحاضرة.';
+  }
+  return en ? "Answered from the lecture's own lines."
+            : 'الإجابة من سطور المحاضرة نفسها، من غير موديل.';
+}
+
+/* Which lines an answer actually stood on. A [[0]] from the model means it
+   answered without the lecture, and that has to show under the answer. */
+function usedLines(list, near) {
+  const n = (list || []).map(Number).filter(x => Number.isFinite(x) && x > 0);
+  return n.length ? [near[n[0] - 1]].filter(Boolean) : [];
+}
+
 function ansHTML(a, i) {
   const n = (a.lines || []).length;
   // dir="auto" so the paragraph takes its direction from the words themselves,
@@ -189,6 +212,7 @@ function ansHTML(a, i) {
   return `<div class="ans" data-ans="${i}" role="button" tabindex="0" aria-label="Open this answer in full">` +
     `<div class="q" dir="auto">${isoText(a.q)}</div>` +
     `<div class="a" dir="auto">${isoText(a.a || '')}</div>` +
+    (a.by ? `<div class="by" dir="auto">${escapeHtml(byLabel(null, a.by))}</div>` : '') +
     `<div class="foot">` +
       (a.cite ? `<span class="chip" dir="ltr">${escapeHtml(a.cite)}</span>` : '') +
       `<span class="open">Open${n > 1 ? ' · ' + n + ' lines' : ''} ›</span>` +
@@ -384,9 +408,50 @@ async function runLecAsk(lec, q) {
   list.insertAdjacentHTML('afterbegin',
     `<div class="ans pending" id="lec-pending"><div class="q" dir="auto">${isoText(q)}</div><div class="a">Reading the lecture…</div></div>`);
   if (!window.__curLec || window.__curLec.id !== lec.id) { try { mountBook(lec); } catch (e) {} }
+  const card = $('#lec-pending');
+  const body = card && card.querySelector('.a');
+  // The whole lecture goes to the model, the same way the book's ask tab does:
+  // it explains and connects, and every line it uses is one of these.
+  const near = lectureContext(q);
   let entry = null;
-  try { entry = await ask(q); }
-  catch (e) { entry = { q, none: true, failed: true, why: (e && e.message) || String(e) }; }
+  if (hasKey() && near.length) {
+    let acc = '';
+    try {
+      await streamAnswer({
+        lec, lines: near, history: [], question: q,
+        onToken: (t) => {
+          acc += t;
+          if (body) body.innerHTML = isoText(acc.replace(/\[\[[\d,\s]+\]\]/g, '').trim());
+        }
+      });
+      const cut = splitCitation(acc);
+      if (cut.text && !isRefusal(cut.text)) {
+        const lines = usedLines(cut.used, near);
+        entry = { q, text: cut.text, by: lines.length ? 'model' : 'outside', lines };
+      }
+    } catch (e) { entry = null; }
+  }
+  if (!entry && !hasKey() && near.length) {
+    // No key saved: the app's own proxy still answers with a real model, and it
+    // is told the same thing the keyed path is told — these lines and nothing else.
+    try {
+      const r = await askProxy({
+        system: systemPrompt(lec, near, {}), question: q,
+        temperature: 0.2, maxOutputTokens: 900, timeoutMs: 15000
+      });
+      const cut = (r && r.ok && r.text) ? splitCitation(r.text) : null;
+      if (cut && cut.text && !isRefusal(cut.text)) {
+        const lines = usedLines((r.used && r.used.length) ? r.used : cut.used, near);
+        entry = { q, text: cut.text, by: lines.length ? 'model' : 'outside', lines };
+      }
+    } catch (e) { entry = null; }
+  }
+  if (!entry) {
+    try { entry = await ask(q); }
+    catch (e) { entry = { q, none: true, failed: true, why: (e && e.message) || String(e) }; }
+    if (!entry) entry = { q, none: true, lines: [] };
+    entry.by = 'lines';
+  }
   const p = $('#lec-pending');
   if (p) p.remove();
   if (btn) btn.disabled = false;
@@ -408,15 +473,19 @@ function logAsk(q, entry, lec) {
   a = a.replace(/\s+/g, ' ').trim();
   if (a.length > 1800) a = a.slice(0, 1797).trim() + '…';
   const first = entry.lines && entry.lines[0];
-  const cite = entry.none ? 'not in this lecture' : (first ? ('REC ' + (first.src || mmss(first.t0))) : 'REC');
+  // An answer that stood on no line carries no source chip: a bare "REC" would
+  // read as if it had one.
+  const cite = entry.none ? 'not in this lecture'
+    : (first ? ('REC ' + (first.src || first.at || (first.t0 != null ? mmss(first.t0) : ''))).trim()
+             : (entry.by === 'outside' ? '' : 'REC'));
   const lines = (entry.lines || []).slice(0, 3).map(l => ({
     t: String(l.text || '').replace(/\s+/g, ' ').trim(),
-    at: l.src || (l.t0 != null ? mmss(l.t0) : '')
+    at: l.src || l.at || (l.t0 != null ? mmss(l.t0) : '')
   })).filter(l => l.t);
   const all = lectures();
   const hit = all.find(x => x.id === target.id);
   if (!hit) return;
-  hit.askLog = [{ q, a, cite, at: new Date().toISOString(), lines, none: !!entry.none }]
+  hit.askLog = [{ q, a, cite, at: new Date().toISOString(), lines, none: !!entry.none, by: entry.by || 'lines' }]
     .concat(hit.askLog || []).slice(0, 3);
   try { localStorage.setItem(KEY, JSON.stringify(all.slice(0, 40))); } catch (e) {}
   paintLec();
@@ -440,7 +509,7 @@ function openAnswer(i, opts) {
   const btn = $('#as-open');
   btn.textContent = lines.length && lines[0].at ? 'Open the notebook at ' + lines[0].at : 'Open the notebook';
   $('#as-src').style.display = lines.length ? '' : 'none';
-  $('#as-meta').textContent = (a.none ? 'Nothing in this lecture matched' : 'Answered from this lecture only') +
+  $('#as-meta').textContent = (a.none ? 'Nothing in this lecture matched' : byLabel(lec, a.by)) +
     (a.at ? ' · asked ' + fmtDayTime(a.at) : '');
   $('#ans-sheet').hidden = false;
   document.documentElement.classList.add('sheet-open');
@@ -1495,9 +1564,9 @@ async function chatAsk(q) {
       if (cut && cut.text && !isRefusal(cut.text)) {
         say(cut.text);
         chat.history.push({ role: 'model', parts: [{ text: cut.text }] });
-        const numbers = (r.used && r.used.length) ? r.used : cut.used;
-        const cited = numbers.length ? near[numbers[0] - 1] : null;
-        keepSrc(cited || bestLine(near, cut.text));
+        const lines = usedLines((r.used && r.used.length) ? r.used : cut.used, near);
+        if (lines.length) { keepSrc(lines[0]); note(byLabel(lec, 'model')); }
+        else { keepSrc(null); note(byLabel(lec, 'outside')); }
         finish();
         return;
       }
@@ -1516,6 +1585,7 @@ async function chatAsk(q) {
     chat.history.push({ role: 'model', parts: [{ text: local.text }] });
     keepSrc(local.line);
     if (down) note(down);
+    note(byLabel(lec, 'lines'));
     finish();
     return;
   }
@@ -1541,9 +1611,12 @@ async function chatAsk(q) {
       text = local.text;
       say(text);
       keepSrc(local.line);
+      note(byLabel(lec, 'lines'));
     } else {
       say(text || (en ? 'No answer came back. Ask again.' : 'مفيش رد. جرّب تسأل تاني.'));
-      keepSrc(used.length ? near[used[0] - 1] : bestLine(near, text));
+      const usedOk = usedLines(used, near);
+      if (usedOk.length) { keepSrc(usedOk[0]); note(byLabel(lec, 'model')); }
+      else { keepSrc(null); note(byLabel(lec, 'outside')); }
     }
     chat.history.push({ role: 'model', parts: [{ text }] });
   } catch (e) {
