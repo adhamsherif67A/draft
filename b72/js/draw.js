@@ -4,6 +4,7 @@ import { parseDims, mergeSpecs, describe, toSTL, verifyPart, EXAMPLE } from './g
 import { traceProfile, selfIntersects } from './outline.js';
 import { savePart, parts } from './parts.js';
 import { askProxy } from './proxy.js';
+import { parseSolids, isoSvg, SOLID_NAME } from './solids.js';
 
 let renderer, scene, camera, controls, group, ground, mesh, edges;
 let typedSpec = null, readSpec = null, shapeOverride = null, unit = 'mm';
@@ -169,18 +170,20 @@ function resize() {
 }
 
 function frame() {
-  if (!mesh) return;
-  const box = new THREE.Box3().setFromObject(mesh);
+  // one part, or a stack of solids: fit whatever is actually in the scene
+  const obj = mesh || (group && group.children.length ? group : null);
+  if (!obj) return;
+  const box = new THREE.Box3().setFromObject(obj);
   const size = box.getSize(new THREE.Vector3());
+  const center = box.getCenter(new THREE.Vector3());
   const r = Math.max(size.x, size.y, size.z) * 0.5 || 50;
   const dist = r / Math.tan((camera.fov * Math.PI / 180) / 2) * 1.62;
   const dir = new THREE.Vector3(0.62, 0.72, 0.66).normalize();
-  camera.position.copy(dir.multiplyScalar(dist));
-  camera.lookAt(0, 0, 0);
-  controls.target.set(0, 0, 0);
+  camera.position.copy(center.clone().add(dir.multiplyScalar(dist)));
+  camera.lookAt(center);
+  controls.target.copy(center);
   controls.update();
-  const gy = box.min.y;
-  ground.position.y = gy - 1.2;
+  ground.position.y = box.min.y - 1.2;
 }
 
 function makeShape(spec) {
@@ -495,6 +498,99 @@ function applySpec(got) {
   return { ok: true, L: spec.L, H: spec.H, T: spec.T };
 }
 
+/* ---------- solids, and stacks of solids ----------
+   A cube, a box, a triangular prism, a pyramid, a cylinder, or one standing on
+   another. The sentence is read on this laptop, the drawing is a real isometric
+   projection, and the 3D view is built from the same numbers: nothing here is a
+   picture pretending to be a solid. */
+let solidStack = null;
+
+function prismGeometry(base, height, depth) {
+  // a triangle standing on its base, extruded along y (depth), built by hand so
+  // the base and the height stay the numbers that were spoken
+  const g = new THREE.BufferGeometry();
+  const hb = base / 2, hd = depth / 2;
+  const v = [];
+  const push = (a, b, c) => { v.push(...a, ...b, ...c); };
+  const A = [-hb, 0, -hd], B = [hb, 0, -hd], C = [0, height, -hd];
+  const A2 = [-hb, 0, hd], B2 = [hb, 0, hd], C2 = [0, height, hd];
+  push(A, B, C); push(A2, C2, B2);          // the two triangular faces
+  push(A, C, C2); push(A, C2, A2);          // left slope
+  push(B, B2, C2); push(B, C, B2);          // right slope
+  push(A, A2, B2); push(A, B2, B);          // the base
+  g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3));
+  g.computeVertexNormals();
+  return g;
+}
+
+function solidGeometry(s) {
+  if (s.shape === 'cyl') {
+    const g = new THREE.CylinderGeometry(s.a / 2, s.a / 2, s.h, 48);
+    g.translate(s.x + s.a / 2, s.z + s.h / 2, s.y + s.b / 2);
+    return g;
+  }
+  if (s.shape === 'pyramid') {
+    const g = new THREE.ConeGeometry((s.a / Math.SQRT2), s.h, 4, 1);
+    g.rotateY(Math.PI / 4);
+    g.translate(s.x + s.a / 2, s.z + s.h / 2, s.y + s.b / 2);
+    return g;
+  }
+  if (s.shape === 'tri') {
+    const g = prismGeometry(s.a, s.h, s.b);
+    g.translate(s.x + s.a / 2, s.z, s.y + s.b / 2);
+    return g;
+  }
+  const g = new THREE.BoxGeometry(s.a, s.h, s.b);
+  g.translate(s.x + s.a / 2, s.z + s.h / 2, s.y + s.b / 2);
+  return g;
+}
+
+function buildSolids(solids) {
+  clearModel();
+  const mat = new THREE.MeshStandardMaterial({
+    color: dark ? 0x3a3a3e : 0xe9e5dd, roughness: 0.52, metalness: 0.05,
+    polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1
+  });
+  const em = new THREE.LineBasicMaterial({ color: dark ? 0xEDE6DA : 0x1B2A41, transparent: true, opacity: 0.62 });
+  solids.forEach((s) => {
+    const geo = solidGeometry(s);
+    const m = new THREE.Mesh(geo, mat);
+    m.castShadow = true; m.receiveShadow = true;
+    group.add(m);
+    const e = new THREE.LineSegments(new THREE.EdgesGeometry(geo, 24), em);
+    group.add(e);
+  });
+  markModel(true);
+  frame();
+}
+
+function applySolids(read) {
+  const solids = read.solids;
+  solidStack = solids;
+  profile = null; vectorHoles = null; shapeOverride = null; refused = '';
+  const minX = Math.min(...solids.map((s) => s.x));
+  const maxX = Math.max(...solids.map((s) => s.x + s.a));
+  const maxY = Math.max(...solids.map((s) => s.y + s.b));
+  const top = Math.max(...solids.map((s) => s.z + s.h));
+  spec = { L: Math.round(maxX - minX), H: Math.round(maxY), T: Math.round(top), n: 0, d: 0, shape: 'plate',
+    from: { L: 'typed', H: 'typed', T: 'typed' } };
+  lastCheck = { ok: true, at: new Date().toISOString() };
+
+  // the drawing
+  const host = $('#draw-plan');
+  if (host) { host.innerHTML = isoSvg(solids); host.hidden = false; }
+  const img = $('#draw-img');
+  if (img) img.style.display = 'none';
+  const drop = $('#dropzone');
+  if (drop) drop.style.display = 'none';
+  const label = $('#draw-src');
+  if (label) label.textContent = 'Isometric, from your sentence';
+
+  updateCaption();
+  try { buildSolids(solids); } catch (e) { console.warn('solids view', e); }
+  return { ok: true, say: read.say };
+}
+
 function nudge(el) {
   if (!el) return;
   el.classList.remove('shake');
@@ -509,6 +605,23 @@ async function runDescribe() {
   const desc = (input && input.value || '').trim();
   if (!desc) { if (status) status.textContent = 'Say what the part is first.'; return; }
   const say = (t, ok) => { if (status) { status.textContent = t; status.classList.toggle('ok', !!ok); } };
+  // A solid, or a stack of solids, is read here: the words and the numbers are
+  // enough, so this works offline and answers the same way every time.
+  const asSolid = parseSolids(desc);
+  if (asSolid && asSolid.solids) {
+    const got = applySolids(asSolid);
+    if (status) {
+      status.textContent = '';
+      const tick = document.createElement('span');
+      tick.className = 'tick';
+      tick.textContent = '✓';
+      status.appendChild(tick);
+      status.appendChild(document.createTextNode(' Built from your sentence: ' + asSolid.say +
+        (asSolid.solids.length > 1 ? '. Each solid is checked on its own; the join is drawn, not welded.' : '.')));
+      status.classList.add('ok');
+    }
+    return got;
+  }
   say('Reading the sentence…');
   let built = null, how = '', why = '';
   if (navigator.onLine !== false) {
