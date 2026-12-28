@@ -661,6 +661,8 @@ function solidGeometry(s) {
   return g;
 }
 
+let solidMeshes = [];
+
 function buildSolids(solids) {
   clearModel();
   const mat = new THREE.MeshStandardMaterial({
@@ -673,8 +675,10 @@ function buildSolids(solids) {
     const m = new THREE.Mesh(geo, mat);
     m.castShadow = true; m.receiveShadow = true;
     group.add(m);
+    solidMeshes.push(m);
     const e = new THREE.LineSegments(new THREE.EdgesGeometry(geo, 24), em);
     group.add(e);
+    solidMeshes.push(e);
   });
   markModel(true);
   frame();
@@ -932,6 +936,13 @@ function recompute() {
 function clearModel() {
   if (mesh) { group.remove(mesh); mesh.geometry.dispose(); mesh = null; }
   if (edges) { group.remove(edges); edges.geometry.dispose(); edges = null; }
+  // A solid stack is several meshes, not one: every one of them goes, or the
+  // old blocks stay in the viewport while the numbers underneath change.
+  solidMeshes.forEach((o) => {
+    group.remove(o);
+    try { o.geometry.dispose(); } catch (e) {}
+  });
+  solidMeshes = [];
   const stage = $('#model-stage');
   if (stage) stage.classList.remove('has-part');
 }
