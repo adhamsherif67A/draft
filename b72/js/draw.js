@@ -3,6 +3,7 @@ import { OrbitControls } from '../vendor/OrbitControls.js';
 import { parseDims, mergeSpecs, describe, toSTL, verifyPart, EXAMPLE } from './geometry.js';
 import { traceProfile, selfIntersects } from './outline.js';
 import { savePart, parts } from './parts.js';
+import { askProxy } from './proxy.js';
 
 let renderer, scene, camera, controls, group, ground, mesh, edges;
 let typedSpec = null, readSpec = null, shapeOverride = null, unit = 'mm';
@@ -317,12 +318,26 @@ export function parseDescription(text) {
   const pair = t.match(new RegExp(N + '\\s*(?:في|by|x|×)\\s*' + N));
   const nWord = Object.keys(WORDS).find((w) => t.includes(w));
 
+  // "a circle radius 90 with another radius 60 inside it" is a ring: the second
+  // radius is the hole, never something to leave out.
+  const radii = [];
+  { const re = new RegExp('(?:نصف قطر|radius)[^0-9,،]{0,10}?' + N, 'g'); let m; while ((m = re.exec(t))) radii.push(num(m[1])); }
   let L = null, H = null, d = 0, n = 0;
   if (isCircle) {
-    const outer = dRadius ? dRadius * 2 : dOuter;
+    const outer = radii.length ? radii[0] * 2 : (dRadius ? dRadius * 2 : dOuter);
     if (!outer) return null;
     L = H = Math.round(outer);
-    if (isRing) {
+    if (isRing || radii.length >= 2) {
+      if (radii.length >= 2) {
+        const inner = Math.round(radii[1] * 2);
+        if (!(inner > 0.5 && inner < L - 0.5)) return null;
+        d = inner;
+        n = 1;
+        let thick = T;
+        if (thick == null && triple) thick = num(triple[3]);
+        if (thick == null) return null;
+        return { shape, L, H, T: Math.round(thick), d, n };
+      }
       const rest = (t.match(new RegExp(N, 'g')) || []).map(num).filter((v) => v > 0 && v !== outer && v !== T && v !== (dRadius || 0));
       const inner = rest.length ? rest[0] : outer / 2;
       if (!(inner > 0.5 && inner < outer - 0.5)) return null;
@@ -396,17 +411,60 @@ function clearPlan() {
   if (img) img.style.display = '';
 }
 
-async function runDescribe() {
-  const input = $('#cad-desc');
-  const status = $('#cad-status');
-  const desc = (input && input.value || '').trim();
-  if (!desc) { if (status) status.textContent = 'Say what the part is first.'; return; }
-  const say = (t, ok) => { if (status) { status.textContent = t; status.classList.toggle('ok', !!ok); } };
-  const got = parseDescription(desc);
-  if (!got) {
-    say('Could not read that as a part. Say the shape and its numbers, like "plate 80 by 40 by 6" or "ring 40 across with a 20 hole".');
-    return;
-  }
+/* The sentence goes to the model, and the model answers with numbers only. The
+   part is then built here from those numbers by the same geometry code the rest
+   of the app uses, so what comes out is exactly what was written down — the
+   model never draws and never chooses a size. */
+const SPEC_RULES = [
+  'You turn one sentence about a mechanical part into numbers for a CAD app.',
+  'Answer with ONE JSON object and nothing else, no prose, no code fence.',
+  '{"ok":true,"shape":"ring"|"disc"|"plate"|"bracket","L":number,"H":number,"T":number,"d":number,"n":number}',
+  'shape "disc": a round plate; L and H are both its diameter.',
+  'shape "ring": a disc with a concentric hole; L and H are the outer diameter, d is the hole diameter.',
+  'shape "plate": a rectangle L by H, optionally with n holes of diameter d.',
+  'shape "bracket": an L-shaped bracket, L by H.',
+  'T is the thickness in millimetres. If the sentence gives no thickness, use 6.',
+  'All numbers are millimetres taken from the sentence and unchanged: a radius of 90 is a diameter of 180, a radius of 60 is a hole of 120.',
+  'Use 0 for d and n when there are no holes.',
+  'Never invent a shape or a number the sentence does not describe.',
+  'Two circles, one inside the other, are a ring: the outer radius becomes the outer diameter and the inner radius becomes the hole diameter. A washer is a ring.',
+  'A single circle is a disc. A rectangle is a plate. An L is a bracket. These four are always buildable, so never refuse them.',
+  'If the sentence describes something this app cannot make, answer {"ok":false,"reason":"<short reason in Egyptian Arabic, 12 words at most>"}.'
+].join('\n');
+
+function specNumbers(o) {
+  const num = (v) => { const n = Number(String(v).replace(',', '.')); return Number.isFinite(n) ? n : null; };
+  const shape = String(o.shape || '').toLowerCase();
+  if (!['ring', 'disc', 'plate', 'bracket'].includes(shape)) return null;
+  let L = num(o.L), H = num(o.H), T = num(o.T), d = num(o.d) || 0, n = num(o.n) || 0;
+  if (T == null) T = 6;
+  if (shape === 'disc' || shape === 'ring') { if (L == null && H != null) L = H; if (H == null && L != null) H = L; }
+  if (!(L >= 5 && L <= 2000 && H >= 5 && H <= 2000 && T >= 1 && T <= 500)) return null;
+  if (d < 0 || d > Math.min(L, H) - 1) return null;
+  if (shape === 'ring' && !(d > 1)) return null;
+  if (shape === 'plate' && n > 0 && !(d > 0)) return null;
+  if (n > 20) return null;
+  return {
+    shape: shape === 'ring' ? 'circle' : shape, L: Math.round(L), H: Math.round(H),
+    T: Math.round(T), d: Math.round(d), n: Math.round(n)
+  };
+}
+
+async function specFromWords(text) {
+  const r = await askProxy({ system: SPEC_RULES, question: text, temperature: 0, maxOutputTokens: 300, timeoutMs: 15000 });
+  if (!r || !r.ok || !r.text) throw new Error('no-answer');
+  const m = String(r.text).match(/\{[\s\S]*\}/);
+  if (!m) throw new Error('no-json');
+  let o = null;
+  try { o = JSON.parse(m[0]); } catch (e) { throw new Error('bad-json'); }
+  if (o && o.ok === false) return { refuse: String(o.reason || '').trim() || 'مش قادر أحوّل الجملة دي لأبعاد دقيقة.' };
+  const got = specNumbers(o);
+  if (!got) return { refuse: 'The model did not give usable numbers for that, so nothing was built.' };
+  return { got };
+}
+
+/* Everything a built part needs, in one place, whichever route read the words. */
+function applySpec(got) {
   profile = null;
   vectorHoles = null;
   typedSpec = { L: got.L, H: got.H, T: got.T, n: 0, d: 0 };
@@ -432,9 +490,39 @@ async function runDescribe() {
     vectorHoles = pts.map(([x, y]) => poly(x, y, r, 40));
   }
   recompute();
-  if (refused) { say(refused); return; }
+  if (refused) return { ok: false, why: refused };
   paintPlan(got);
-  say('Built from your description: ' + fmt(spec.L) + ' × ' + fmt(spec.H) + ' × ' + fmt(spec.T) + ' mm, closed and checked.', true);
+  return { ok: true, L: spec.L, H: spec.H, T: spec.T };
+}
+
+async function runDescribe() {
+  const input = $('#cad-desc');
+  const status = $('#cad-status');
+  const desc = (input && input.value || '').trim();
+  if (!desc) { if (status) status.textContent = 'Say what the part is first.'; return; }
+  const say = (t, ok) => { if (status) { status.textContent = t; status.classList.toggle('ok', !!ok); } };
+  say('Reading the sentence…');
+  let built = null, how = '', why = '';
+  if (navigator.onLine !== false) {
+    try {
+      const r = await specFromWords(desc);
+      if (r.got) { built = applySpec(r.got); how = 'the model'; }
+      else why = r.refuse;
+    } catch (e) { why = ''; }
+  }
+  if (!built || !built.ok) {
+    // Offline, or the model gave nothing usable: the numbers in the sentence
+    // itself are enough when they name a part the app can make exactly.
+    const got = parseDescription(desc);
+    if (got) { built = applySpec(got); how = 'the numbers in your sentence'; }
+  }
+  if (built && built.ok) {
+    say('Built from ' + how + ': ' + fmt(built.L) + ' × ' + fmt(built.H) + ' × ' + fmt(built.T) + ' mm, closed and checked.', true);
+    return;
+  }
+  if (why) { say(why); return; }
+  if (built && !built.ok) { say(built.why); return; }
+  say('Could not read that as a part. Say the shape and its numbers, like "plate 80 by 40 by 6" or "a circle radius 90 with a circle radius 60 inside it".');
 }
 
 let lastCheck = null;
@@ -473,6 +561,7 @@ function build() {
   edges = new THREE.LineSegments(eg, em);
   edges.rotation.x = -Math.PI / 2;
   group.add(edges);
+  markModel(true);
   frame();
 }
 
@@ -550,6 +639,14 @@ function recompute() {
 function clearModel() {
   if (mesh) { group.remove(mesh); mesh.geometry.dispose(); mesh = null; }
   if (edges) { group.remove(edges); edges.geometry.dispose(); edges = null; }
+  const stage = $('#model-stage');
+  if (stage) stage.classList.remove('has-part');
+}
+
+/* The panel's "nothing built yet" line belongs to an empty panel only. */
+function markModel(has) {
+  const stage = $('#model-stage');
+  if (stage) stage.classList.toggle('has-part', !!has);
 }
 
 function updateCaption() {
