@@ -12,6 +12,7 @@ import { OrbitControls } from '../vendor/OrbitControls.js';
 import { parseSolids, SOLID_NAME } from './solids.js';
 import { solidGeometry, makeShape, parseDescription } from './draw.js';
 import { T, getLang } from './i18n.js';
+import { askProxy } from './proxy.js';
 
 let built = false;
 let renderer, scene, camera, controls, group;
@@ -21,6 +22,7 @@ let plate = null;
 let log = null, input = null, status = null, params = null, arBtn = null;
 
 const $ = (s) => document.querySelector(s);
+const M = (en, ar) => (getLang() === 'ar' ? ar : en);
 
 export function initCad() {
   if (built) return;
@@ -108,34 +110,119 @@ function say(who, text) {
   return row;
 }
 
-function build(text) {
+function solidName(shape) {
+  const n = SOLID_NAME[shape];
+  if (!n) return M('Part', 'قطعة');
+  return getLang() === 'ar' ? n.ar : n.en;
+}
+
+const SPEC_SYSTEM = [
+  'You turn one sentence into one part for a small CAD tool.',
+  'Answer with JSON only, no prose and no code fence.',
+  '{"ok":true,"shape":"cube|box|plate|cylinder|prism|pyramid","a":number,"b":number,"h":number,"holes":{"n":number,"d":number,"layout":"corners|center|line"},"assumptions":["short line", "..."]}',
+  'or {"ok":false,"reason":"why not"}.',
+  'Everything in millimetres. A missing unit means millimetres: never refuse for a missing unit.',
+  'a is length, b is width or depth, h is height or thickness. A plate is a flat part: a by b by h.',
+  'If the sentence contradicts itself, take the most sensible reading and say what you took in assumptions.',
+  'Only give holes when the sentence asks for them: n how many, d diameter in mm, layout where they sit.'
+].join(' ');
+
+async function fromModel(text) {
+  const system = SPEC_SYSTEM + ' Write every assumption line in ' +
+    (getLang() === 'ar' ? 'Egyptian Arabic, the way an engineer here would say it.' : 'English.') +
+    ' The numbers inside them stay numerals.';
+  const r = await askProxy({ system, question: text, temperature: 0, maxOutputTokens: 300, timeoutMs: 15000 });
+  if (!r || !r.ok || !r.text) return null;
+  const m = String(r.text).match(/\{[\s\S]*\}/);
+  if (!m) return null;
+  let o = null;
+  try { o = JSON.parse(m[0]); } catch (e) { return null; }
+  if (!o || o.ok === false) return null;
+  const num = (v, lo, hi, dflt) => {
+    const n = Number(v);
+    return Number.isFinite(n) && n >= lo && n <= hi ? Math.round(n) : dflt;
+  };
+  const shape = String(o.shape || '').toLowerCase();
+  const a = num(o.a, 1, 2000, null);
+  const b = num(o.b, 1, 2000, null);
+  const h = num(o.h, 1, 2000, null);
+  if (!a || !b || !h) return null;
+  const holes = o.holes && Number(o.holes.n) > 0 && Number(o.holes.d) > 0
+    ? { n: Math.min(20, Math.round(Number(o.holes.n))), d: Math.min(500, Math.round(Number(o.holes.d))) }
+    : null;
+  const assumptions = Array.isArray(o.assumptions) ? o.assumptions.filter((x) => typeof x === 'string').slice(0, 4) : [];
+  if (shape === 'plate') return { kind: 'plate', plate: { L: a, H: b, T: h, n: holes ? holes.n : 0, d: holes ? holes.d : 0, shape: 'plate' }, assumptions };
+  const map = { cube: 'cube', box: 'prism', prism: 'prism', cylinder: 'cyl', pyramid: 'pyramid' };
+  const t = map[shape];
+  if (!t) return null;
+  return { kind: 'solid', solids: [{ shape: t, a, b: (t === 'cyl' || t === 'pyramid') ? a : b, h, x: 0, y: 0, z: 0, stack: false }], assumptions };
+}
+
+function fromLocal(text) {
   const read = parseSolids(text);
-  if (!read || !read.solids) {
-    // a plate is not a solid: the flat path reads it, and it is a part all the same
-    const flat = parseDescription(text);
-    if (flat && flat.L) { buildFlat(flat, text); return; }
-    const why = (read && read.refuse) ? read.refuse : T('That sentence does not name a solid I can build.');
-    say('app', T(why));
+  if (read && read.solids) {
+    return { kind: 'solid', solids: read.solids.map((s) => ({ ...s })), assumptions: [] };
+  }
+  const flat = parseDescription(text);
+  if (flat && flat.L) {
+    return { kind: 'plate', plate: { L: Math.round(flat.L), H: Math.round(flat.H), T: Math.round(flat.T), n: flat.n || 0, d: flat.d || 0, shape: 'plate' }, assumptions: [] };
+  }
+  return null;
+}
+
+async function build(text) {
+  const pending = say('app', M('Reading it…', 'بقراها…'));
+  let part = null, via = 'model';
+  try { part = await fromModel(text); } catch (e) { part = null; }
+  if (!part) { via = 'local'; part = fromLocal(text); }
+  if (pending && pending.parentNode) pending.parentNode.removeChild(pending);
+  if (!part) {
+    say('app', M('I could not read that as a part. Try "cube 40" or "a plate 80 by 40 by 6".',
+      'مش قادر أقراها كقطعة. جرّب "مكعب 40" أو "بلتة 80 في 40 في 6".'));
+    if (status) { status.textContent = M('Not built.', 'ما اتبناش.'); status.classList.remove('ok'); }
     return;
   }
-  plate = null;
-  solids = read.solids.map((s) => ({ ...s }));
-  paintModel();
-  paintParams();
-  // the assumptions, said out loud, one per line
-  const lines = solids.map((s) => {
-    const name = T((SOLID_NAME[s.shape] && SOLID_NAME[s.shape].en) || 'Part');
-    const size = s.shape === 'cyl'
-      ? 'Ø' + s.a + ' × ' + s.h + ' mm'
-      : s.a + ' × ' + s.b + ' × ' + s.h + ' mm';
-    const note = s.inherited ? T(' (sized from the solid under it)') : '';
-    const stack = s.stack ? T(' standing on the one below') : '';
-    return name + ' ' + size + note + stack;
-  });
-  say('app', T('Built it:') + ' ' + lines.join('; ') + '.');
-  say('app', T('Change any number under the model and it follows. Nothing is asked again.'));
+  // a hole wider than the part cannot be cut: keep the part buildable and say so
+  if (part.kind === 'plate' && part.plate.d) {
+    const room = Math.min(part.plate.L, part.plate.H);
+    if (part.plate.d >= room) {
+      const fixed = Math.max(1, Math.round(room * 0.5));
+      part.assumptions = (part.assumptions || []).concat([
+        M('a hole of Ø' + part.plate.d + ' mm does not fit a ' + part.plate.L + ' × ' + part.plate.H + ' mm plate, so it is Ø' + fixed + ' mm',
+          'خرم قطر ' + part.plate.d + ' مم مش داخل في بلتة ' + part.plate.L + ' × ' + part.plate.H + ' مم، فخليته ' + fixed + ' مم')
+      ]);
+      part.plate.d = fixed;
+    }
+  }
+  if (part.kind === 'plate') {
+    plate = part.plate; solids = [];
+    paintFlat(); paintParams();
+    const holes = plate.n && plate.d ? M(' · ' + plate.n + ' holes Ø' + plate.d + ' mm', ' · ' + plate.n + ' خروم قطر ' + plate.d + ' مم') : '';
+    say('app', M('Built it: plate ' + plate.L + ' × ' + plate.H + ' × ' + plate.T + ' mm' + holes + '.',
+      'اتبنى: بلتة ' + plate.L + ' × ' + plate.H + ' × ' + plate.T + ' مم' + holes + '.'));
+  } else {
+    plate = null; solids = part.solids.map((s) => ({ ...s }));
+    paintModel(); paintParams();
+    const lines = solids.map((s) => {
+      const size = s.shape === 'cyl'
+        ? 'Ø' + s.a + ' × ' + s.h + ' mm'
+        : s.a + ' × ' + s.b + ' × ' + s.h + ' mm';
+      const note = s.inherited ? M(' (sized from the solid under it)', ' (مقاسه من اللي تحته)') : '';
+      const stack = s.stack ? M(' standing on the one below', ' واقف على اللي تحته') : '';
+      return solidName(s.shape) + ' ' + size + note + stack;
+    });
+    say('app', M('Built it: ', 'اتبنى: ') + lines.join('; ') + '.');
+  }
+  if (part.assumptions && part.assumptions.length) {
+    say('app', M('What I assumed: ', 'اللي افترضته: ') + part.assumptions.join('; ') + '.');
+  }
+  say('app', M('Change any number under the model and it follows. Nothing is asked again.',
+    'غيّر أي رقم تحت الموديل وهو يتبعه. ما بيسألش تاني.'));
   if (status) {
-    status.textContent = T('Built from your sentence.') + ' ' + total();
+    status.textContent = (via === 'model'
+      ? M('Read by the model.', 'اتقريت بالموديل.')
+      : M('Read offline, on this device.', 'اتقريت على الجهاز، من غير نت.'))
+      + ' ' + total();
     status.classList.add('ok');
   }
 }
@@ -288,9 +375,9 @@ function paintParams() {
   const items = [];
   const many = solids.length > 1;
   solids.forEach((s, i) => {
-    const base = T((SOLID_NAME[s.shape] && SOLID_NAME[s.shape].en) || 'Part');
+    const base = solidName(s.shape);
     // with more than one solid the rows have to say which solid they belong to
-    const tag = !many ? '' : (solids.length === 2 ? T(i === 0 ? 'Base' : 'Top') : '#' + (i + 1));
+    const tag = !many ? '' : (solids.length === 2 ? M(i === 0 ? 'Base' : 'Top', i === 0 ? 'القاعدة' : 'اللي فوق') : '#' + (i + 1));
     const name = tag ? tag + ' · ' + base : base;
     ['a', 'b', 'h'].forEach((k) => {
       if (s.shape === 'cyl' && k === 'b') return;
