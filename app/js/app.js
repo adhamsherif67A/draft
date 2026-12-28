@@ -235,7 +235,7 @@ function paintDoors() {
   const lecInside = all.length
     ? all.slice(0, 3).map(l => `<button class="it" data-open-lec="${l.id}">` +
         `<span class="r">${escapeHtml(l.title || 'Lecture')}</span>` +
-        `<span class="m">${escapeHtml([fmtBookDate(l.date), lecSources(l).filter(x => x[0] !== '—').length + ' sources'].filter(Boolean).join(' · '))}</span></button>`).join('')
+        `<span class="m">${escapeHtml(fmtBookDate(l.date) || '')}</span></button>`).join('')
     : '<div class="none">Nothing recorded yet. A lecture you record or add lands here as its own notebook.</div>';
   const dwgInside = list.length
     ? list.slice(0, 3).map(p => `<button class="it" data-open-part="${p.id}">` +
@@ -253,23 +253,21 @@ function paintDoors() {
     <div class="door" data-door="lec" role="button" tabindex="0" aria-label="Open lectures">
       <div class="dcover"><img data-art="cover-lectures" src="${artPath('cover-lectures')}" alt="" width="640" height="200" draggable="false"></div>
       <h2>Lectures <span class="n${lecPop}">${all.length}</span></h2>
-      <div class="count">${all.length ? mins + (mins === 1 ? ' minute recorded · ' : ' minutes recorded · ') : ''}every source stays with its lecture</div>
-      <p>Each lecture is its own notebook: the recording, whatever you added to it, and every answer it has given, with the line it came from.</p>
+      <div class="count">${all.length ? mins + (mins === 1 ? ' minute recorded' : ' minutes recorded') : 'nothing recorded yet'}</div>
       <div class="inside"><div class="lbl">Inside</div>${lecInside}</div>
       <div class="go">
         <button class="btn btn-primary" data-door="lec">Open lectures</button>
-        <button class="btn" data-door-act="record">Record a lecture</button>
+        <button class="quiet" data-door-act="record">Record a lecture</button>
       </div>
     </div>
     <div class="door" data-door="dwg" role="button" tabindex="0" aria-label="Open drawings">
       <div class="dcover"><img data-art="cover-drawings" src="${artPath('cover-drawings')}" alt="" width="640" height="200" draggable="false"></div>
       <h2>Drawings <span class="n${dwgPop}">${list.length}</span></h2>
-      <div class="count">${list.length ? `${list.length} sheet${list.length === 1 ? '' : 's'} · ` + (ok ? `${ok} part${ok === 1 ? '' : 's'} built and checked` : 'not checked yet') : 'no sheets yet · a photo becomes a part'}</div>
-      <p>A photo of a dimensioned drawing becomes a part you can turn over, check, and take into SolidWorks. The sheet keeps its own size and its own history.</p>
+      <div class="count">${list.length ? `${list.length} sheet${list.length === 1 ? '' : 's'}` + (ok ? ` · ${ok} built and checked` : ' · not checked yet') : 'no sheets yet'}</div>
       <div class="inside"><div class="lbl">Inside</div>${dwgInside}</div>
       <div class="go">
         <button class="btn btn-primary" data-door="dwg">Open drawings</button>
-        <button class="btn" data-door-act="trace">Trace a drawing</button>
+        <button class="quiet" data-door-act="trace">Trace a drawing</button>
       </div>
     </div>`;
 

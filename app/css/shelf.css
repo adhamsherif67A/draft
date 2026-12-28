@@ -103,11 +103,12 @@ html[data-theme="dark"]{
   padding:26px 26px 22px;display:flex;flex-direction:column;text-align:left;cursor:pointer;
   transition:box-shadow .2s ease,border-color .2s ease,transform .2s ease}
 .door:hover{box-shadow:var(--s-shadow-lift);border-color:var(--s-line-strong);transform:translateY(-2px)}
-.door h2{font-size:36px;letter-spacing:-.035em;margin:0;display:flex;align-items:baseline;gap:10px;font-weight:600;color:var(--s-ink)}
-.door h2 .n{font-size:14px;font-weight:500;color:var(--s-accent);letter-spacing:0}
-.door .count{font-size:13px;color:var(--s-muted);margin-top:4px}
+.door h2{font-size:30px;letter-spacing:-.035em;margin:0;display:flex;align-items:center;gap:9px;font-weight:600;color:var(--s-ink)}
+.door h2 .n{font-size:11.5px;font-weight:600;color:var(--s-muted);letter-spacing:0;
+  background:var(--s-surface-2);border:1px solid var(--s-line);border-radius:999px;padding:2px 7px;line-height:1.35}
+.door .count{font-size:12.5px;color:var(--s-muted);margin-top:3px}
 .door p{font-size:13px;color:var(--s-muted);line-height:1.55;margin:10px 0 0;max-width:370px}
-.door .inside{margin-top:16px;border-top:1px solid var(--s-line-soft);padding-top:10px}
+.door .inside{margin-top:12px;border-top:1px solid var(--s-line-soft);padding-top:8px}
 .door .inside .lbl{font-size:11px;color:var(--s-faint);margin-bottom:2px}
 .door .inside .it{display:flex;align-items:baseline;gap:10px;padding:6px 0;font-size:13px;
   border-bottom:1px solid var(--s-line-soft);width:100%;background:none;border-left:0;border-right:0;border-top:0;
@@ -117,7 +118,10 @@ html[data-theme="dark"]{
 .door .inside .it .r{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .door .inside .it .m{font-size:11.5px;color:var(--s-faint);white-space:nowrap}
 .door .inside .none{font-size:12.5px;color:var(--s-faint);padding:7px 0;line-height:1.5}
-.door .go{display:flex;gap:8px;margin-top:16px;flex-wrap:wrap}
+.door .go{display:flex;align-items:center;gap:16px;margin-top:14px;flex-wrap:wrap}
+.door .go .quiet{background:none;border:0;padding:2px 0;margin:0;font:inherit;font-size:12.5px;font-weight:500;
+  color:var(--s-muted);text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--s-line-strong);cursor:pointer}
+.door .go .quiet:hover{color:var(--s-accent);text-decoration-color:var(--s-accent)}
 .dfoot{display:flex;justify-content:space-between;gap:16px;font-size:11.5px;color:var(--s-faint);padding:26px 0 22px;flex-wrap:wrap}
 
 /* ---------- an area's own page ---------- */
@@ -235,10 +239,10 @@ html[data-theme="dark"]{
 @media (max-width:880px){
   .wrap{padding:0 16px;min-height:auto}
   .doors{grid-template-columns:1fr;gap:14px;margin:16px 0 0;padding-top:16px}
-  .door{padding:20px 18px 18px;border-radius:16px}
-  .door h2{font-size:27px}
+  .door{padding:16px 16px 14px;border-radius:16px}
+  .door h2{font-size:23px}
   .door p{max-width:none}
-  .dfoot{padding:22px 0 20px;font-size:11px}
+  .dfoot{padding:12px 0 10px;font-size:10.5px}
   .phead{padding:16px 0 12px;align-items:flex-start;flex-direction:column;gap:12px}
   .phead h1{font-size:26px}
   .phead .ha{width:100%}
@@ -272,9 +276,9 @@ html[data-theme="dark"]{
   font-weight:600;letter-spacing:-.035em;line-height:1;color:var(--s-ink)}
 
 /* ---------- a door's cover: an image, not a paragraph ---------- */
-.door .dcover{display:block;margin:-26px -26px 18px;border-radius:19px 19px 0 0;overflow:hidden;
+.door .dcover{display:block;margin:-26px -26px 14px;border-radius:19px 19px 0 0;overflow:hidden;
   background:var(--s-surface-2);line-height:0}
-.door .dcover img{display:block;width:100%;height:132px;object-fit:cover;object-position:center}
+.door .dcover img{display:block;width:100%;height:112px;object-fit:cover;object-position:center}
 
 /* ---------- an answer that opens ---------- */
 .ans{cursor:pointer}
@@ -318,8 +322,8 @@ html[data-theme="dark"] .lit{background:rgba(255,122,61,.22)}
   .hero{gap:12px;padding:26px 0 2px}
   .hero .mark{width:54px;height:54px;flex:0 0 54px;border-radius:15px}
   .hero .word{font-size:38px}
-  .door .dcover{margin:-20px -18px 14px;border-radius:15px 15px 0 0}
-  .door .dcover img{height:106px}
+  .door .dcover{margin:-16px -16px 11px;border-radius:15px 15px 0 0}
+  .door .dcover img{height:86px}
   .anssheet{padding:0;align-items:flex-end}
   .anssheet-card{width:100%;border-radius:18px 18px 0 0;max-height:88vh;padding:22px 18px 20px}
   .as-q{font-size:19px}
