@@ -338,8 +338,11 @@ html[data-theme="dark"] .lit{background:rgba(255,122,61,.22)}
 /* ---------- the mark and the name, composed as one thing ---------- */
 .dtop-slim .brand{grid-column:1;justify-self:start;display:flex;align-items:center;gap:9px;
   background:none;border:0;padding:0;cursor:pointer;color:var(--s-ink)}
-.dtop-slim .brand .lockup-h{height:34px;width:auto;display:block;flex:0 0 auto}
-@media (max-width:700px){.dtop-slim .brand .lockup-h{height:30px}}
+.dtop-slim .brand .lockup-h{height:46px;width:auto;display:block;flex:0 0 auto}
+/* the home header is the one place the mark has to read across a desk */
+@media (max-width:1100px){.dtop-slim .brand .lockup-h{height:40px}}
+@media (max-width:700px){.dtop-slim .brand .lockup-h{height:32px}}
+.dtop-slim{padding-top:14px;padding-bottom:14px}
 .dtop-slim{padding:18px 0 0}
 
 /* the demo is one button, and it looks like one */
