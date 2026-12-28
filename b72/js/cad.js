@@ -101,6 +101,32 @@ export function initCad() {
   paintExamples();
 }
 
+/* A logo is artwork, not geometry: the part stays a real solid and the picture
+   is a thin disc on its top face, so the coin can be printed and the logo can
+   travel into the AR file with it. */
+let decal = null;
+let decalTex = null;
+
+async function applyLogo(url) {
+  decal = url;
+  decalTex = null;
+  paintModel();
+  if (status) { status.textContent = T('The logo is on the face of the coin.') + ' ' + total(); status.classList.add('ok'); }
+  const again = await import('./ar.js?v=' + (window.__BUILD || '0')).catch(() => null);
+  if (again && again.arIsOpen && again.arIsOpen()) { again.closeAR(); await openAR(); }
+}
+
+function decalGeo() {
+  const s = solids[0];
+  if (!s || !decal) return null;
+  const r = Math.min(s.a, s.b) * 0.40;
+  const g = new THREE.CircleGeometry(r, 72);
+  g.rotateX(-Math.PI / 2);
+  g.translate(s.x + s.a / 2, s.z + s.h + 0.25, s.y + s.b / 2);
+  g.userData.decal = decal;
+  return g;
+}
+
 function openSheet(on) {
   const sheet = $('#cadx');
   if (!sheet) return;
@@ -113,6 +139,7 @@ function openSheet(on) {
    reader builds them the same way it builds anything typed by hand, so the rows
    can take them apart afterwards. */
 const EXAMPLES = [
+  { en: 'the AAST logo, on a coin', ar: 'شعار الأكاديمية على عملة', say: 'a cylinder 60 by 6', logo: 'assets/aastmt-logo.jpg' },
   { en: 'a lamp: base, stem and shade', ar: 'لمبة: قاعدة وساق وأباجورة', say: 'a cylinder 90 by 8 and a cylinder 24 by 130 on top and a pyramid 130 by 60 on top' },
   { en: 'a plate with four holes', ar: 'بلتة بأربع خروم', say: 'a plate 80 by 40 by 6 with four 5 mm holes in the corners' },
   { en: 'a stepped block', ar: 'بلوك بدرج', say: 'a cube 50 and a triangular prism 50 by 50 by 40 on top' },
@@ -131,6 +158,7 @@ function paintExamples() {
       input.value = x.say;
       say('you', x.say);
       await build(x.say);
+      if (x.logo) await applyLogo(x.logo);
       // one tap, one part, and the desk view is already open under the thumb.
       // Apple's Quick Look still needs his own tap on the picture, so the panel
       // comes up with that picture ready instead of pretending to launch it.
@@ -225,6 +253,7 @@ function fromLocal(text) {
 }
 
 async function build(text) {
+  decal = null; decalTex = null;
   const pending = say('app', M('Reading it…', 'بقراها…'));
   let part = null, via = 'model';
   try { part = await fromModel(text); } catch (e) { part = null; }
@@ -268,7 +297,8 @@ async function build(text) {
     say('app', M('Built it: ', 'اتبنى: ') + lines.join('; ') + '.');
   }
   if (part.assumptions && part.assumptions.length) {
-    say('app', M('What I assumed: ', 'اللي افترضته: ') + part.assumptions.join('; ') + '.');
+    const assumed = part.assumptions.map((a) => String(a).replace(/\.+$/, '')).join('; ');
+    say('app', M('What I assumed: ', 'اللي افترضته: ') + assumed + '.');
   }
   say('app', M('Change any number under the model and it follows. Nothing is asked again.',
     'غيّر أي رقم تحت الموديل وهو يتبعه. ما بيسألش تاني.'));
@@ -352,6 +382,18 @@ function paintModel() {
     const e = new THREE.LineSegments(new THREE.EdgesGeometry(geo, 24), em);
     group.add(e); meshes.push(e);
   });
+  const dg = decalGeo();
+  if (dg) {
+    if (!decalTex) {
+      decalTex = new THREE.TextureLoader().load(decal);
+      if ('colorSpace' in decalTex) decalTex.colorSpace = THREE.SRGBColorSpace;
+      decalTex.anisotropy = 4;
+    }
+    const dm = new THREE.Mesh(dg, new THREE.MeshBasicMaterial({
+      map: decalTex, transparent: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2
+    }));
+    group.add(dm); meshes.push(dm);
+  }
   frame();
 }
 
@@ -556,7 +598,10 @@ function stlBytes(geos) {
 
 function geosNow() {
   if (plate) return [flatGeometry(plate)];
-  return solids.map((s) => solidGeometry({ ...s }));
+  const out = solids.map((s) => solidGeometry({ ...s }));
+  const dg = decalGeo();
+  if (dg) out.push(dg);
+  return out;
 }
 
 function save(blob, name) {
@@ -580,6 +625,8 @@ async function openAR() {
   const canvas = $('#cadx-gl');
   if (canvas) canvas.style.visibility = 'hidden';
   const geos = plate ? [flatGeometry(plate)] : solids.map((s) => solidGeometry({ ...s }));
+  const dg = decalGeo();
+  if (dg) geos.push(dg);
   ar.openAR({
     host: $('#cadx-view'),
     geos,

@@ -102,6 +102,19 @@ export function closeAR() {
 
 /* ---------- the part, in metres, standing on the floor ---------- */
 
+const texCache = new Map();
+function loadTex(url) {
+  if (texCache.has(url)) return Promise.resolve(texCache.get(url));
+  return new Promise((res, rej) => {
+    new THREE.TextureLoader().load(url, (t) => {
+      if ('colorSpace' in t) t.colorSpace = THREE.SRGBColorSpace;
+      t.anisotropy = 4;
+      texCache.set(url, t);
+      res(t);
+    }, undefined, rej);
+  });
+}
+
 function makeHolder(geos) {
   const outer = new THREE.Group();
   const inner = new THREE.Group();
@@ -111,6 +124,12 @@ function makeHolder(geos) {
   });
   const em = new THREE.LineBasicMaterial({ color: 0x14181C, transparent: true, opacity: 0.55 });
   geos.forEach((geo) => {
+    if (geo.userData && geo.userData.decal) {
+      const mm = new THREE.MeshBasicMaterial({ transparent: true });
+      loadTex(geo.userData.decal).then((t) => { mm.map = t; mm.needsUpdate = true; }).catch(() => {});
+      inner.add(new THREE.Mesh(geo, mm));
+      return;
+    }
     inner.add(new THREE.Mesh(geo, mat));
     inner.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo, 24), em));
   });
@@ -252,11 +271,16 @@ async function makeUsdz(geos) {
   // a warm, lightly machined finish: what lands on the table should read as a
   // real object, and the material travels into the USDZ with the geometry
   const mat = new THREE.MeshStandardMaterial({ color: 0xE3D6BE, roughness: 0.38, metalness: 0.22 });
-  geos.forEach((geo) => {
+  for (const geo of geos) {
     const gg = geo.clone();
     gg.computeVertexNormals();
-    g.add(new THREE.Mesh(gg, mat));
-  });
+    if (geo.userData && geo.userData.decal) {
+      const t = await loadTex(geo.userData.decal);
+      g.add(new THREE.Mesh(gg, new THREE.MeshStandardMaterial({ map: t, roughness: 0.62, metalness: 0 })));
+    } else {
+      g.add(new THREE.Mesh(gg, mat));
+    }
+  }
   g.scale.setScalar(MM);
   const box = new THREE.Box3().setFromObject(g);
   g.position.set(-(box.min.x + box.max.x) / 2, -box.min.y, -(box.min.z + box.max.z) / 2);
@@ -275,15 +299,22 @@ async function startQuickLook(geos) {
   ui.hint.textContent = T('Tap the part to stand it on your desk.');
   ui.note.textContent = T('Apple\'s own AR, tracked by the phone. The size is the part\'s own.');
 
-  // a picture of this part, for the link that opens it
+  // a picture of this part, for the link that opens it. Artwork on the part has
+  // to be decoded before that picture is taken, or the coin shows up blank.
+  await Promise.all(geos.map((g) => (g.userData && g.userData.decal ? loadTex(g.userData.decal) : null)).filter(Boolean)).catch(() => {});
   let poster = '';
   try {
     holder.visible = true;
+    // the ruler is a size cue for the camera, not part of the part: keeping it
+    // out of the picture's frame is what stops a small object reading as a speck
+    const wasRuler = ruler ? ruler.visible : false;
+    if (ruler) ruler.visible = false;
     const box = new THREE.Box3().setFromObject(holder);
     const size = box.getSize(new THREE.Vector3());
     const centre = box.getCenter(new THREE.Vector3());
     const r = Math.max(size.x, size.y, size.z) * 0.5 || 0.02;
-    const dist = (r / Math.tan((camera.fov * Math.PI / 180) / 2)) * 1.5;
+    const dist = (r / Math.tan((camera.fov * Math.PI / 180) / 2)) * 1.18;
+    if (ruler) ruler.visible = wasRuler;
     scene.background = new THREE.Color(0xF4F5F6);
     camera.position.copy(centre.clone().add(new THREE.Vector3(0.62, 0.78, 0.72).normalize().multiplyScalar(dist)));
     camera.lookAt(centre);
