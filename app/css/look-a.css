@@ -1,0 +1,221 @@
+/* Look A — quiet editorial.
+   Real type scale, generous air, hairlines instead of boxes. Nothing is a card:
+   a list is a list, a heading is a heading, and the only filled thing on a page
+   is the one action that matters. Palette untouched. */
+
+html[data-look="a"]{
+  --bg:#EDE4D2; --cream:#EDE4D2;
+  --paper:#F7F1E4; --paper-2:#F2EADA;
+  --ink:#211E18;
+  --rule:rgba(33,30,24,.18); --rule-soft:rgba(33,30,24,.10);
+  --muted:rgba(33,30,24,.70); --faint:rgba(33,30,24,.46);
+  --thumb-bg:#E4DAC6; --cover-paper:#F9F4E8; --cover-line:rgba(33,30,24,.18);
+}
+html[data-look="a"][data-theme="dark"]{
+  --bg:#12100C; --cream:#12100C; --paper:#1A1711; --paper-2:#15130E;
+  --ink:#EDE6D8; --rule:rgba(237,230,216,.16); --rule-soft:rgba(237,230,216,.09);
+  --muted:rgba(237,230,216,.70); --faint:rgba(237,230,216,.46);
+}
+html[data-look="a"] .wrap,
+html[data-look="a"] .gwrap { max-width: 1240px; }
+
+/* ---------- type scale ---------- */
+html[data-look="a"] h1,
+html[data-look="a"] .phead h1 {
+  font-family: "Playfair Display", "Amiri", Georgia, serif;
+  font-size: clamp(38px, 4.6vw, 64px);
+  line-height: 1.02;
+  letter-spacing: -.022em;
+  font-weight: 400;
+  margin: 6px 0 10px;
+}
+html[data-look="a"] .ghead h2,
+html[data-look="a"] .ghead .glabel + h2 {
+  font-family: "Playfair Display", "Amiri", Georgia, serif;
+  font-size: clamp(30px, 3.2vw, 46px);
+  line-height: 1.1;
+  letter-spacing: -.02em;
+  font-weight: 400;
+}
+html[data-look="a"] .meta,
+html[data-look="a"] .glede {
+  font-size: 14.5px;
+  line-height: 1.7;
+  color: var(--muted);
+  max-width: 62ch;
+}
+html[data-look="a"] .glabel,
+html[data-look="a"] .side-h,
+html[data-look="a"] .anshead .h {
+  font-size: 10px;
+  letter-spacing: .26em;
+  text-transform: uppercase;
+  color: var(--faint);
+}
+
+/* ---------- air ---------- */
+html[data-look="a"] .dtop { padding: 22px 0 0; }
+html[data-look="a"] .phead { padding: 26px 0 18px; gap: 22px; }
+html[data-look="a"] .home { padding: clamp(24px, 4vh, 56px) clamp(20px,5vw,64px); }
+
+/* ---------- the shelf: rows, not cards ---------- */
+html[data-look="a"] .shelf {
+  display: block;
+  border-top: 1px solid var(--rule);
+  margin-top: 8px;
+}
+html[data-look="a"] .shelf .lec {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) auto;
+  align-items: baseline;
+  gap: 4px 24px;
+  width: 100%;
+  text-align: start;
+  background: none;
+  border: 0;
+  border-bottom: 1px solid var(--rule-soft);
+  border-radius: 0;
+  box-shadow: none;
+  padding: 16px 6px;
+  transition: background .25s var(--ease);
+}
+html[data-look="a"] .shelf .lec:hover { background: rgba(17,19,21,.025); }
+html[data-look="a"] .shelf .lec.on { background: none; box-shadow: inset 2px 0 0 var(--accent); }
+html[data-look="a"] .shelf .lec .nm {
+  font-family: "Playfair Display", "Amiri", Georgia, serif;
+  font-size: 24px;
+  line-height: 1.2;
+  letter-spacing: -.01em;
+  color: var(--ink);
+}
+html[data-look="a"] .shelf .lec .sub { grid-column: 1; font-size: 12px; color: var(--muted); letter-spacing: .04em; }
+html[data-look="a"] .shelf .lec .strip { grid-column: 2; grid-row: 1; display: flex; gap: 6px; justify-content: flex-end; }
+html[data-look="a"] .shelf .lec .n { grid-column: 2; grid-row: 2; text-align: end; font-size: 11px; color: var(--faint); }
+html[data-look="a"] .shelf .lec.new {
+  grid-template-columns: 1fr;
+  border-bottom: 1px solid var(--rule-soft);
+  color: var(--faint);
+  font-size: 13px;
+  letter-spacing: .04em;
+  padding: 22px 4px;
+}
+html[data-look="a"] .chip {
+  background: none;
+  border: 1px solid var(--rule);
+  border-radius: 2px;
+  font-size: 9.5px;
+  letter-spacing: .14em;
+  padding: 3px 7px;
+}
+
+/* ---------- buttons: the action, not a box ---------- */
+html[data-look="a"] .btn,
+html[data-look="a"] .btn.btn-sm {
+  border-radius: 2px;
+  border: 1px solid var(--rule);
+  background: none;
+  padding: 10px 16px;
+  font-size: 12px;
+  letter-spacing: .06em;
+}
+html[data-look="a"] .btn.btn-primary {
+  background: var(--ink);
+  color: var(--bg);
+  border-color: var(--ink);
+}
+html[data-look="a"] .btn:hover { border-color: var(--ink); }
+
+/* ---------- the open lecture ---------- */
+html[data-look="a"] .work { gap: 40px; padding-top: 10px; }
+html[data-look="a"] .srcpanel {
+  background: none;
+  border: 0;
+  border-top: 1px solid var(--rule);
+  border-radius: 0;
+  box-shadow: none;
+  padding: 18px 0 0;
+}
+html[data-look="a"] .srcpanel h3 {
+  font-family: "Playfair Display", "Amiri", Georgia, serif;
+  font-size: 18px;
+  font-weight: 400;
+  letter-spacing: -.01em;
+  color: var(--ink);
+  margin: 0 0 12px;
+}
+html[data-look="a"] .srow { border-bottom: 1px solid var(--rule-soft); padding: 10px 0; }
+html[data-look="a"] .anshead { border-bottom: 1px solid var(--rule); padding-bottom: 10px; }
+
+/* ---------- chat ---------- */
+html[data-look="a"] .ghead { padding: 44px 0 22px; }
+html[data-look="a"] .threadbar { border-bottom: 1px solid var(--rule); padding-bottom: 14px; }
+html[data-look="a"] .thread-chip {
+  border: 0;
+  border-radius: 0;
+  background: none;
+  padding: 4px 0 4px 0;
+  margin-inline-end: 18px;
+  border-bottom: 1px solid transparent;
+}
+html[data-look="a"] .thread-chip .tt { font-size: 13px; }
+html[data-look="a"] .thread-chip.on { border-bottom-color: var(--accent); background: none; }
+html[data-look="a"] .msg .bubble { font-size: 17px; line-height: 1.75; }
+html[data-look="a"] .msg .who { font-size: 9.5px; letter-spacing: .26em; color: var(--faint); }
+html[data-look="a"] .msg.me .bubble { font-family: "Playfair Display", "Amiri", Georgia, serif; font-size: 20px; }
+html[data-look="a"] .ask input,
+html[data-look="a"] .ask-form input {
+  border: 0;
+  border-bottom: 1px solid var(--rule);
+  border-radius: 0;
+  background: none;
+  padding: 14px 2px;
+  font-size: 15px;
+}
+html[data-look="a"] .ask-form button {
+  border-radius: 2px;
+  background: var(--ink);
+  color: var(--bg);
+  border: 0;
+  padding: 0 20px;
+}
+html[data-look="a"] .gchat-empty, html[data-look="a"] .ansempty {
+  font-family: "Playfair Display", "Amiri", Georgia, serif;
+  font-style: italic;
+  font-size: 19px;
+  line-height: 1.6;
+  color: var(--muted);
+  max-width: 46ch;
+}
+
+/* fuller: an empty state is a panel, not a line in space */
+html[data-look="a"] .ansempty,
+html[data-look="a"] .gchat-empty {
+  background: var(--paper-2);
+  border: 1px solid var(--rule-soft);
+  border-radius: 2px;
+  padding: 22px 24px;
+  max-width: none;
+  font-size: 18px;
+}
+html[data-look="a"] body { background: var(--bg); color: var(--ink); }
+
+/* the lectures screens carry their own ground; it is the same paper here */
+html[data-look="a"]{
+  --s-bg:#EDE4D2; --s-surface:#F8F2E6; --s-surface-2:#F2EADA;
+  --s-ink:#211E18; --s-ink-soft:rgba(33,30,24,.70); --s-faint:rgba(33,30,24,.46);
+  --s-line:rgba(33,30,24,.16); --s-line-soft:rgba(33,30,24,.09); --s-line-strong:rgba(33,30,24,.24);
+  --s-tint:rgba(194,65,12,.12);
+}
+html[data-look="a"][data-theme="dark"]{
+  --s-bg:#12100C; --s-surface:#1A1711; --s-surface-2:#15130E;
+  --s-ink:#EDE6D8; --s-ink-soft:rgba(237,230,216,.70); --s-faint:rgba(237,230,216,.46);
+  --s-line:rgba(237,230,216,.16); --s-line-soft:rgba(237,230,216,.09); --s-line-strong:rgba(237,230,216,.24);
+}
+
+/* the screen rules in ask.css are id-scoped; these have to match that weight */
+html[data-look="a"] #screen-chat .msg.me .bubble,
+html[data-look="a"] #page-ask .msg.me .bubble{font-family:"Playfair Display","Amiri",Georgia,serif;font-size:20px;color:var(--ink)}
+html[data-look="a"] #screen-chat .ask-form input,
+html[data-look="a"] #page-ask .ask-form input{border:0;border-bottom:1px solid var(--rule);border-radius:0;background:none}
+html[data-look="a"] #screen-chat .ask-form button,
+html[data-look="a"] #page-ask .ask-form button{background:var(--ink);color:var(--bg);border:0;border-radius:2px}
