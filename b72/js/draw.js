@@ -787,7 +787,7 @@ function specFromSolids() {
     shape: 'plate', from: { L: 'typed', H: 'typed', T: 'typed' } };
 }
 
-function paintParams() {
+function paintParams(from) {
   const host = $('#param-panel');
   const rows = $('#param-rows');
   if (!host || !rows) return;
@@ -827,11 +827,15 @@ function paintParams() {
       '<span class="pu">mm</span></label>';
   }).join('');
   rows.querySelectorAll('input').forEach((el) => {
-    el.addEventListener('input', () => applyParam(el.dataset.k, Number(el.dataset.i), Number(el.value)));
+    el.addEventListener('input', () => applyParam(el.dataset.k, Number(el.dataset.i), Number(el.value), el));
   });
+  if (from && from.classList && from.classList.contains('pv')) {
+    const again = rows.querySelector('input.pv[data-k="' + from.dataset.k + '"][data-i="' + from.dataset.i + '"]');
+    if (again && again !== from) { try { again.focus({ preventScroll: true }); again.setSelectionRange(again.value.length, again.value.length); } catch (e) {} }
+  }
 }
 
-function applyParam(k, i, raw) {
+function applyParam(k, i, raw, from) {
   if (!Number.isFinite(raw)) return;
   const v = Math.max(k === 'n' ? 0 : 1, Math.round(raw));
   const st = $('#cad-status');
@@ -859,8 +863,9 @@ function applyParam(k, i, raw) {
     recompute();
     if (st) { st.textContent = T('Edited by hand. The drawing and the model follow these numbers.'); st.classList.add('ok'); }
   }
-  // the row that was not dragged follows the one that was
-  paintParams();
+  // the row that was not dragged follows the one that was; the field being typed
+  // in keeps its focus and its caret
+  paintParams(from);
 }
 
 function nudge(el) {

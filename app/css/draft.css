@@ -724,3 +724,10 @@ html.cadx-lock, html.cadx-lock body{overflow:hidden}
    in the build screen, and it never shows the browser's own ring */
 .panel .ph .ar-open:focus,.cadx-view .ar-open:focus{outline:none}
 .panel .ph .ar-open:focus-visible,.cadx-view .ar-open:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+.cadx-ex{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 0 12px}
+.cadx-exl{font-size:8.5px;letter-spacing:.2em;text-transform:uppercase;color:var(--faint)}
+.cadx-exb{font:inherit;font-size:11px;color:var(--muted);background:none;border:1px solid var(--rule-soft);border-radius:20px;padding:5px 11px;cursor:pointer;transition:border-color .25s var(--ease),color .25s var(--ease)}
+.cadx-exb:hover{border-color:var(--accent);color:var(--accent)}
+
+.cadx-hr{display:flex;align-items:center;gap:8px}

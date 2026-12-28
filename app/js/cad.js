@@ -78,10 +78,26 @@ export function initCad() {
   open && open.addEventListener('click', () => openSheet(true));
   close && close.addEventListener('click', () => openSheet(false));
   arBtn && arBtn.addEventListener('click', openAR);
+  const stlBtn = $('#cadx-stl');
+  if (stlBtn) stlBtn.addEventListener('click', () => {
+    if (!solids.length && !plate) return;
+    save(new Blob([stlBytes(geosNow())], { type: 'model/stl' }), 'part.stl');
+  });
+  const usdzBtn = $('#cadx-usdz');
+  if (usdzBtn) usdzBtn.addEventListener('click', async () => {
+    if (!solids.length && !plate) return;
+    try {
+      const ar = await import('./ar.js?v=' + (window.__BUILD || '0'));
+      const blob = await ar.usdzFor(geosNow());
+      save(blob, 'part.usdz');
+    } catch (e) { console.warn('usdz', e); }
+  });
 
-  if (!solids.length) {
-    say('app', T('Say what the part is and its numbers, like "cube 40" or "a plate 80 by 40 by 6".'));
+  if (!solids.length && !plate) {
+    say('app', M('Say what the part is and its numbers, or take an example below.',
+      'قول الجزء وأرقامه، أو خد مثال من اللي تحت.'));
   }
+  paintExamples();
 }
 
 function openSheet(on) {
@@ -90,6 +106,32 @@ function openSheet(on) {
   sheet.classList.toggle('on', !!on);
   document.documentElement.classList.toggle('cadx-lock', !!on);
   if (on) setTimeout(resize, 30);
+}
+
+/* Ready-made parts, one tap each. They are sentences, not saved models: the
+   reader builds them the same way it builds anything typed by hand, so the rows
+   can take them apart afterwards. */
+const EXAMPLES = [
+  { en: 'a lamp: base, stem and shade', ar: 'لمبة: قاعدة وساق وأباجورة', say: 'a cylinder 90 by 8 and a cylinder 24 by 130 on top and a pyramid 130 by 60 on top' },
+  { en: 'a plate with four holes', ar: 'بلتة بأربع خروم', say: 'a plate 80 by 40 by 6 with four 5 mm holes in the corners' },
+  { en: 'a stepped block', ar: 'بلوك بدرج', say: 'a cube 50 and a triangular prism 50 by 50 by 40 on top' },
+  { en: 'a column on a base', ar: 'عمود على قاعدة', say: 'a cylinder 60 by 10 and a cylinder 30 by 90 on top' }
+];
+
+function paintExamples() {
+  const host = $('#cadx-ex');
+  if (!host) return;
+  host.innerHTML = '<span class="cadx-exl">' + M('Examples', 'أمثلة') + '</span>' +
+    EXAMPLES.map((x, i) => '<button class="cadx-exb" type="button" data-ex="' + i + '">' + M(x.en, x.ar || x.en) + '</button>').join('');
+  host.querySelectorAll('[data-ex]').forEach((b) => {
+    b.addEventListener('click', () => {
+      const x = EXAMPLES[Number(b.dataset.ex)];
+      if (!x) return;
+      input.value = x.say;
+      say('you', x.say);
+      build(x.say);
+    });
+  });
 }
 
 /* ---------- the conversation ---------- */
@@ -258,7 +300,7 @@ function paintFlat() {
   const dark = document.documentElement.getAttribute('data-theme') === 'dark';
   const geo = flatGeometry(plate);
   const mat = new THREE.MeshStandardMaterial({
-    color: dark ? 0x3a3a3e : 0xe9e5dd, roughness: 0.52, metalness: 0.05,
+    color: dark ? 0x3a3a3e : 0xE3D6BE, roughness: 0.38, metalness: 0.22,
     polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1
   });
   const m = new THREE.Mesh(geo, mat);
@@ -345,7 +387,7 @@ function restack() {
 
 const ROWS = { a: 'length', b: 'width', h: 'height' };
 
-function paintParams() {
+function paintParams(from) {
   if (!params) return;
   if (!solids.length && !plate) { params.innerHTML = ''; if (arBtn) arBtn.disabled = true; return; }
   if (plate) {
@@ -367,7 +409,7 @@ function paintParams() {
         '<span class="pu">' + (r.k === 'n' ? '' : 'mm') + '</span></label>';
     }).join('');
     params.querySelectorAll('input').forEach((el) => {
-      el.addEventListener('input', () => setPlate(el.dataset.p, Number(el.value)));
+      el.addEventListener('input', () => setPlate(el.dataset.p, Number(el.value), el));
     });
     if (arBtn) arBtn.disabled = false;
     return;
@@ -395,12 +437,18 @@ function paintParams() {
       '<span class="pu">mm</span></label>';
   }).join('');
   params.querySelectorAll('input').forEach((el) => {
-    el.addEventListener('input', () => setParam(el.dataset.k, Number(el.dataset.i), Number(el.value)));
+    el.addEventListener('input', () => setParam(el.dataset.k, Number(el.dataset.i), Number(el.value), el));
   });
+  if (from) {
+    const again = params.querySelector('input[data-k="' + from.dataset.k + '"][data-i="' + (from.dataset.i || '') + '"]');
+    if (again && again !== from && again.classList.contains('pv')) {
+      try { again.focus({ preventScroll: true }); again.setSelectionRange(again.value.length, again.value.length); } catch (e) {}
+    }
+  }
   if (arBtn) arBtn.disabled = false;
 }
 
-function setParam(k, i, raw) {
+function setParam(k, i, raw, from) {
   if (!Number.isFinite(raw)) return;
   const v = Math.max(1, Math.round(raw));
   const s = solids[i];
@@ -411,19 +459,65 @@ function setParam(k, i, raw) {
   if ((s.shape === 'cyl' || s.shape === 'pyramid') && k === 'a') s.b = v;
   restack();
   paintModel();
-  paintParams();
+  paintParams(from);
   if (status) { status.textContent = T('Edited by hand.') + ' ' + total(); status.classList.add('ok'); }
 }
 
-function setPlate(k, raw) {
+function setPlate(k, raw, from) {
   if (!plate || !Number.isFinite(raw)) return;
   const v = Math.max(k === 'n' ? 0 : 1, Math.round(raw));
   plate[k] = v;
   if (k === 'n' && !plate.d) plate.d = 5;
   if (k === 'd' && !plate.n) plate.n = 4;
   paintFlat();
-  paintParams();
+  paintParams(from);
   if (status) { status.textContent = T('Edited by hand.') + ' ' + total(); status.classList.add('ok'); }
+}
+
+/* ---------- the files ---------- */
+
+// the triangles on screen, as a binary STL: the file a printer or a slicer takes
+function stlBytes(geos) {
+  const tris = [];
+  const v = new THREE.Vector3();
+  geos.forEach((g) => {
+    const pos = g.getAttribute('position');
+    const idx = g.getIndex();
+    const n = idx ? idx.count : pos.count;
+    const get = (i) => { const k = idx ? idx.getX(i) : i; return [pos.getX(k), pos.getY(k), pos.getZ(k)]; };
+    for (let i = 0; i < n; i += 3) {
+      const a = get(i), b = get(i + 1), c = get(i + 2);
+      const ab = new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+      const ac = new THREE.Vector3(c[0] - a[0], c[1] - a[1], c[2] - a[2]);
+      const nr = ab.clone().cross(ac);
+      if (nr.lengthSq() > 0) nr.normalize();
+      tris.push([nr, a, b, c]);
+    }
+  });
+  const buf = new ArrayBuffer(84 + tris.length * 50);
+  const dv = new DataView(buf);
+  dv.setUint32(80, tris.length, true);
+  let at = 84;
+  tris.forEach(([nr, a, b, c]) => {
+    [nr.x, nr.y, nr.z].forEach((f) => { dv.setFloat32(at, f, true); at += 4; });
+    [a, b, c].forEach((p) => p.forEach((f) => { dv.setFloat32(at, f, true); at += 4; }));
+    dv.setUint16(at, 0, true); at += 2;
+  });
+  return new Uint8Array(buf);
+}
+
+function geosNow() {
+  if (plate) return [flatGeometry(plate)];
+  return solids.map((s) => solidGeometry({ ...s }));
+}
+
+function save(blob, name) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
 }
 
 /* ---------- the part, in AR ---------- */

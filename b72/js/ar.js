@@ -30,6 +30,10 @@ const euler = new THREE.Euler();
 
 export function arIsOpen() { return open; }
 
+// the same file the desk view hands to Quick Look, for anyone who wants it
+// without opening AR
+export async function usdzFor(geos) { return makeUsdz(geos); }
+
 /* ---------- the mode ---------- */
 
 export async function openAR(opts) {
@@ -245,7 +249,9 @@ async function makeUsdz(geos) {
   }
   const { USDZExporter } = await import('../vendor/three-addons/exporters/USDZExporter.js?v=' + v);
   const g = new THREE.Group();
-  const mat = new THREE.MeshStandardMaterial({ color: 0xEDE8DF, roughness: 0.5, metalness: 0.04 });
+  // a warm, lightly machined finish: what lands on the table should read as a
+  // real object, and the material travels into the USDZ with the geometry
+  const mat = new THREE.MeshStandardMaterial({ color: 0xE3D6BE, roughness: 0.38, metalness: 0.22 });
   geos.forEach((geo) => {
     const gg = geo.clone();
     gg.computeVertexNormals();
