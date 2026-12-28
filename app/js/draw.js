@@ -24,6 +24,9 @@ export function initDraw() {
   if (go) go.addEventListener('click', runDescribe);
   const desc = $('#cad-desc');
   if (desc) desc.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); runDescribe(); } });
+  // a drawing keeps its prompts: open the screen and the stack comes back with it
+  paintStack();
+  if (drawStack.prompts.length) { try { replayStack(''); } catch (e) { console.warn('stack replay', e); } }
   const canvas = $('#gl');
   // A laptop without graphics acceleration cannot make a WebGL context, and the
   // constructor throws. That must not take the rest of the tool with it: the
@@ -498,6 +501,99 @@ function applySpec(got) {
   return { ok: true, L: spec.L, H: spec.H, T: spec.T };
 }
 
+/* ---------- the prompt stack ----------
+   A drawing is not a one-shot render: it keeps every prompt that made it, in
+   order, as editable lines. Edit line 1 of 3 and the drawing rebuilds with 2
+   and 3 still applied. The stack is saved with the app, so a drawing survives
+   a reload the way a lecture does. */
+const STACK_KEY = 'draft.drawstack';
+
+function loadStack() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(STACK_KEY) || 'null');
+    if (raw && Array.isArray(raw.prompts)) return raw;
+  } catch (e) {}
+  return { at: null, prompts: [] };
+}
+let drawStack = loadStack();
+
+function saveStack() {
+  drawStack.at = new Date().toISOString();
+  try { localStorage.setItem(STACK_KEY, JSON.stringify(drawStack)); } catch (e) {}
+}
+
+const escAttr = (t) => String(t || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+
+function paintStack() {
+  const host = $('#draw-stack'), list = $('#dstack-list'), n = $('#dstack-n');
+  if (!host || !list) return;
+  host.hidden = !drawStack.prompts.length;
+  if (n) n.textContent = drawStack.prompts.length === 1 ? '1 prompt' : drawStack.prompts.length + ' prompts, in order';
+  list.innerHTML = drawStack.prompts.map((p, i) =>
+    '<li class="dstack-i"><span class="n">' + (i + 1) + '</span>' +
+    '<input class="t" data-stack-edit="' + i + '" value="' + escAttr(p.t) + '" spellcheck="false" ' +
+    'aria-label="Prompt ' + (i + 1) + '">' +
+    '<button class="x" data-stack-del="' + i + '" type="button" aria-label="Remove prompt ' + (i + 1) + '">×</button></li>').join('');
+
+  list.querySelectorAll('[data-stack-edit]').forEach((inp) => {
+    const commit = () => {
+      const i = Number(inp.dataset.stackEdit);
+      const v = inp.value.trim();
+      if (!v || !drawStack.prompts[i] || drawStack.prompts[i].t === v) return;
+      drawStack.prompts[i].t = v;
+      saveStack();
+      replayStack('Edited prompt ' + (i + 1));
+    };
+    inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); commit(); inp.blur(); } });
+    inp.addEventListener('blur', commit);
+  });
+  list.querySelectorAll('[data-stack-del]').forEach((b) => b.addEventListener('click', () => {
+    drawStack.prompts.splice(Number(b.dataset.stackDel), 1);
+    saveStack();
+    replayStack('Removed a prompt');
+  }));
+}
+
+// Replay the whole stack. A prompt with no numbers of its own is sized from the
+// solid it stands on, and the line under the box says so.
+function replayStack(why) {
+  const solidsAll = [];
+  drawStack.prompts.forEach((p) => {
+    let read = parseSolids(p.t);
+    if (!read.solids && solidsAll.length) {
+      const last = solidsAll[solidsAll.length - 1];
+      read = parseSolids(p.t + ' ' + last.a + ' by ' + last.b + ' by ' + last.h);
+    }
+    if (!read.solids) return;
+    const base = solidsAll.length ? Math.max(...solidsAll.map((x) => x.z + x.h)) : 0;
+    read.solids.forEach((so) => solidsAll.push({ ...so, z: so.z + base }));
+  });
+  paintStack();
+  if (!solidsAll.length) {
+    const status = $('#cad-status');
+    if (status) {
+      status.textContent = 'This drawing has no solid prompts left. Type a solid and press Build it.';
+      status.classList.remove('ok');
+    }
+    return;
+  }
+  applySolids({ solids: solidsAll, say: solidsAll.map((s) => {
+    const nm = (SOLID_NAME[s.shape] || { en: 'Solid' }).en;
+    return nm + ' ' + (s.shape === 'cyl' ? '⌀' + s.a + ' × ' + s.h : s.a + ' × ' + s.b + ' × ' + s.h) + ' mm';
+  }).join(', then ') });
+  const status = $('#cad-status');
+  if (status) {
+    status.textContent = '';
+    const tick = document.createElement('span');
+    tick.className = 'tick';
+    tick.textContent = '✓';
+    status.appendChild(tick);
+    status.appendChild(document.createTextNode(' ' + (why ? why + '. ' : '') + 'Rebuilt from ' +
+      drawStack.prompts.length + (drawStack.prompts.length === 1 ? ' prompt' : ' prompts') + ', in order.'));
+    status.classList.add('ok');
+  }
+}
+
 /* ---------- solids, and stacks of solids ----------
    A cube, a box, a triangular prism, a pyramid, a cylinder, or one standing on
    another. The sentence is read on this laptop, the drawing is a real isometric
@@ -505,21 +601,16 @@ function applySpec(got) {
    picture pretending to be a solid. */
 let solidStack = null;
 
-function prismGeometry(base, height, depth) {
-  // a triangle standing on its base, extruded along y (depth), built by hand so
-  // the base and the height stay the numbers that were spoken
-  const g = new THREE.BufferGeometry();
-  const hb = base / 2, hd = depth / 2;
-  const v = [];
-  const push = (a, b, c) => { v.push(...a, ...b, ...c); };
-  const A = [-hb, 0, -hd], B = [hb, 0, -hd], C = [0, height, -hd];
-  const A2 = [-hb, 0, hd], B2 = [hb, 0, hd], C2 = [0, height, hd];
-  push(A, B, C); push(A2, C2, B2);          // the two triangular faces
-  push(A, C, C2); push(A, C2, A2);          // left slope
-  push(B, B2, C2); push(B, C, B2);          // right slope
-  push(A, A2, B2); push(A, B2, B);          // the base
-  g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3));
-  g.computeVertexNormals();
+function prismGeometry(base, depth, height) {
+  // a triangle lying flat, extruded straight up: the prism stands on the face
+  // below it instead of leaning through it
+  const shape = new THREE.Shape();
+  shape.moveTo(0, 0);
+  shape.lineTo(base, 0);
+  shape.lineTo(base / 2, depth);
+  shape.closePath();
+  const g = new THREE.ExtrudeGeometry(shape, { depth: height, bevelEnabled: false, curveSegments: 1 });
+  g.rotateX(-Math.PI / 2);
   return g;
 }
 
@@ -536,8 +627,10 @@ function solidGeometry(s) {
     return g;
   }
   if (s.shape === 'tri') {
-    const g = prismGeometry(s.a, s.h, s.b);
-    g.translate(s.x + s.a / 2, s.z, s.y + s.b / 2);
+    // a hair above the face it stands on, so the two coplanar faces cannot
+    // flicker against each other in the view
+    const g = prismGeometry(s.a, s.b, s.h);
+    g.translate(s.x, s.z + 0.05, s.y + s.b);
     return g;
   }
   const g = new THREE.BoxGeometry(s.a, s.h, s.b);
@@ -607,8 +700,18 @@ async function runDescribe() {
   const say = (t, ok) => { if (status) { status.textContent = t; status.classList.toggle('ok', !!ok); } };
   // A solid, or a stack of solids, is read here: the words and the numbers are
   // enough, so this works offline and answers the same way every time.
-  const asSolid = parseSolids(desc);
+  let asSolid = parseSolids(desc);
+  // a follow-up prompt ("a prism on top") has no numbers of its own: it is
+  // sized from the solid already standing there, and the panel says so
+  if (!asSolid.solids && solidStack && solidStack.length) {
+    const last = solidStack[solidStack.length - 1];
+    asSolid = parseSolids(desc + ' ' + last.a + ' by ' + last.b + ' by ' + last.h);
+  }
   if (asSolid && asSolid.solids) {
+    drawStack.prompts.push({ t: desc, at: new Date().toISOString() });
+    saveStack();
+    replayStack('');
+    return { ok: true };
     const got = applySolids(asSolid);
     if (status) {
       status.textContent = '';
@@ -916,11 +1019,45 @@ async function runOCR() {
   }
 }
 
+// A stack is exported as one mesh: every solid in the scene, in one file.
+function mergedGeometry() {
+  const parts = [];
+  group.children.forEach((o) => {
+    if (!o.isMesh || !o.geometry) return;
+    o.updateMatrixWorld(true);
+    const g = o.geometry.clone().toNonIndexed();
+    g.applyMatrix4(o.matrixWorld);
+    const pos = g.getAttribute('position');
+    if (pos) parts.push(pos.array);
+  });
+  if (!parts.length) return null;
+  const total = parts.reduce((n, a) => n + a.length, 0);
+  const all = new Float32Array(total);
+  let at = 0;
+  parts.forEach((a) => { all.set(a, at); at += a.length; });
+  const out = new THREE.BufferGeometry();
+  out.setAttribute('position', new THREE.BufferAttribute(all, 3));
+  out.computeVertexNormals();
+  return out;
+}
+
 function download() {
   if (spec && spec.profile && spec.profile.length > 2) {
     try { savePart({ ...spec, unit, check: lastCheck, exported: new Date().toISOString() }); } catch (e) { console.warn('save part', e); }
   }
   try {
+    if (!mesh) {
+      const merged = mergedGeometry();
+      if (!merged) throw new Error('nothing in the scene');
+      const blob = toSTL(merged);
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `draft-stack-${fmt(spec.L)}x${fmt(spec.H)}x${fmt(spec.T)}mm.stl`;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+      toast('STL saved · ' + a.download);
+      return;
+    }
     const geo = mesh.geometry.clone();
     geo.rotateX(-Math.PI / 2);
     geo.computeVertexNormals();

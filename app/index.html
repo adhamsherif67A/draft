@@ -30,7 +30,7 @@
      build what it is, and reloads once when it is not this one. Offline it does
      nothing at all, so the app still works with the connection cut. */
   (function () {
-    var BUILD = '83';
+    var BUILD = '84';
     window.__BUILD = BUILD;
     var SEEN = 'draft.reloadedFor';
     function check() {
@@ -49,10 +49,10 @@
     window.addEventListener('focus', check);
   })();
 </script>
-<link rel="stylesheet" href="css/draft.css?v=83">
-<link rel="stylesheet" href="css/ask.css?v=83">
-<link rel="stylesheet" href="css/shelf.css?v=83">
-<link rel="stylesheet" href="css/look-b.css?v=83">
+<link rel="stylesheet" href="css/draft.css?v=84">
+<link rel="stylesheet" href="css/ask.css?v=84">
+<link rel="stylesheet" href="css/shelf.css?v=84">
+<link rel="stylesheet" href="css/look-b.css?v=84">
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
 <link rel="icon" type="image/png" sizes="32x32" href="assets/datum-favicon-32.png">
 <link rel="icon" type="image/png" sizes="48x48" href="assets/datum-favicon-48.png">
@@ -72,7 +72,7 @@
     <div class="wrap">
       <header class="dtop dtop-slim">
         <button class="brand" data-go="home" type="button" aria-label="Datum">
-          <img class="lockup-h" data-hlockup src="assets/header-lockup.svg?v=83" alt="Datum" width="91" height="26" draggable="false">
+          <img class="lockup-h" data-hlockup src="assets/header-lockup.svg?v=84" alt="Datum" width="91" height="26" draggable="false">
         </button>
         <div class="dtop-r">
           <span class="net" id="net"></span>
@@ -548,6 +548,12 @@
         </div>
       </div>
 
+      <div class="dstack" id="draw-stack" hidden>
+        <div class="dstack-h"><span>Prompts for this drawing</span><span id="dstack-n"></span></div>
+        <ol id="dstack-list"></ol>
+        <div class="dstack-f">Edit a line and the drawing rebuilds with every prompt after it still applied.</div>
+      </div>
+
       <div class="cap">
         <span id="cap-left">Dimensions in your own hand</span>
         <span id="cap-right">Part measures <b id="cap-dims">—</b></span>
@@ -610,6 +616,6 @@
   </div>
 </div>
 
-<script type="module" src="js/app.js?v=83"></script>
+<script type="module" src="js/app.js?v=84"></script>
 </body>
 </html>

@@ -278,20 +278,24 @@ export function isoSvg(solids) {
       if (s.z === 0) dims.push(dim({ x: s.x, y: s.y + s.b, z: s.z }, { x: s.x + s.a, y: s.y + s.b, z: s.z }, String(s.a), { x: 0, y: off }));
       dims.push(dim({ x: s.x + s.a, y: s.y, z: s.z }, { x: s.x + s.a, y: s.y, z: s.z + s.h }, String(s.h), { x: off, y: 0 }));
     } else if (s.shape === 'tri') {
-      const tri = [
+      // the triangle lies flat on the face below and rises straight up: three
+      // base edges, three top edges, three uprights, and the far side dashed
+      const base = [
         { x: s.x, y: s.y, z: s.z }, { x: s.x + s.a, y: s.y, z: s.z },
-        { x: s.x + s.a / 2, y: s.y, z: s.z + s.h }
+        { x: s.x + s.a / 2, y: s.y + s.b, z: s.z }
       ];
-      const back = tri.map((p) => ({ ...p, y: p.y + s.b }));
-      const farIdx = (() => { let k = 0; back.forEach((p, i) => { if (depthOf(p) < depthOf(back[k])) k = i; }); return k; })();
-      tri.forEach((p, i) => {
-        const q = tri[(i + 1) % tri.length];
-        parts.push({ d: pathOf([p, q]), hidden: i === farIdx || (i + 1) % 3 === farIdx });
+      const top = base.map((p) => ({ ...p, z: s.z + s.h }));
+      const far = base.reduce((a, b) => (depthOf(a) <= depthOf(b) ? a : b));
+      base.forEach((p, i) => {
+        const q2 = base[(i + 1) % base.length];
+        parts.push({ d: pathOf([p, q2]), hidden: p === far || q2 === far });
       });
-      back.forEach((p, i) => {
-        const q = back[(i + 1) % back.length];
-        parts.push({ d: pathOf([p, q]), hidden: true });
-        parts.push({ d: pathOf([tri[i], p]), hidden: false });
+      top.forEach((p, i) => {
+        const q2 = top[(i + 1) % top.length];
+        parts.push({ d: pathOf([p, q2]), hidden: false });
+      });
+      base.forEach((p, i) => {
+        parts.push({ d: pathOf([p, top[i]]), hidden: p === far });
       });
       if (s.z === 0) dims.push(dim({ x: s.x, y: s.y + s.b, z: s.z }, { x: s.x + s.a, y: s.y + s.b, z: s.z }, String(s.a), { x: 0, y: off }));
       dims.push(dim({ x: s.x + s.a, y: s.y, z: s.z }, { x: s.x + s.a, y: s.y, z: s.z + s.h }, String(s.h), { x: off, y: 0 }));

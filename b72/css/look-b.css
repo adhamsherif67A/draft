@@ -340,3 +340,20 @@ html[data-look="b"] .tick { color: var(--accent); font-weight: 600; margin-inlin
 @keyframes bpop { from { transform: translateY(5px); opacity: .35 } to { transform: none; opacity: 1 } }
 @keyframes bshake { 0%, 100% { transform: none } 20% { transform: translateX(-5px) } 45% { transform: translateX(5px) } 70% { transform: translateX(-3px) } }
 @keyframes btick { from { transform: scale(.55); opacity: 0 } to { transform: none; opacity: 1 } }
+
+/* ---------- the prompt stack: a drawing keeps what was asked for ---------- */
+html[data-look="b"] .dstack { margin: 14px 0 4px; border: 1px solid var(--rule-soft); border-radius: 10px; padding: 10px 12px 8px; background: var(--paper, transparent); }
+html[data-look="b"] .dstack-h { display: flex; justify-content: space-between; align-items: baseline; font-size: 10.5px; letter-spacing: .14em; text-transform: uppercase; color: var(--faint); margin-bottom: 6px; }
+html[data-look="b"] .dstack-h #dstack-n { letter-spacing: .04em; text-transform: none; font-size: 11px; }
+html[data-look="b"] .dstack ol { list-style: none; margin: 0; padding: 0; }
+html[data-look="b"] .dstack-i { display: flex; align-items: center; gap: 8px; padding: 3px 0; border-bottom: 1px solid var(--rule-soft); }
+html[data-look="b"] .dstack-i:last-child { border-bottom: 0; }
+html[data-look="b"] .dstack-i .n { font-family: "IBM Plex Mono", monospace; font-size: 11px; color: var(--faint); width: 14px; flex: 0 0 14px; }
+html[data-look="b"] .dstack-i .t { flex: 1; min-width: 0; border: 0; background: none; font: inherit; font-size: 13px; color: var(--ink); padding: 4px 2px; border-radius: 4px; }
+html[data-look="b"] .dstack-i .t:hover { background: rgba(33,30,24,.04); }
+html[data-look="b"] .dstack-i .t:focus { outline: none; background: rgba(33,30,24,.06); }
+html[data-theme="dark"] html[data-look="b"] .dstack-i .t:hover,
+html[data-theme="dark"] html[data-look="b"] .dstack-i .t:focus { background: rgba(237,230,216,.07); }
+html[data-look="b"] .dstack-i .x { border: 0; background: none; color: var(--faint); font-size: 15px; line-height: 1; padding: 2px 4px; cursor: pointer; border-radius: 4px; }
+html[data-look="b"] .dstack-i .x:hover { color: var(--accent); }
+html[data-look="b"] .dstack-f { font-size: 11px; color: var(--faint); margin-top: 6px; }
