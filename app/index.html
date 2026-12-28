@@ -1,5 +1,5 @@
 <!doctype html>
-<html data-look="b" lang="en" data-theme="light">
+<html data-look="a" lang="en" data-theme="light">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -30,7 +30,7 @@
      build what it is, and reloads once when it is not this one. Offline it does
      nothing at all, so the app still works with the connection cut. */
   (function () {
-    var BUILD = '67';
+    var BUILD = '68';
     window.__BUILD = BUILD;
     var SEEN = 'draft.reloadedFor';
     function check() {
@@ -49,10 +49,10 @@
     window.addEventListener('focus', check);
   })();
 </script>
-<link rel="stylesheet" href="css/draft.css?v=67">
-<link rel="stylesheet" href="css/ask.css?v=67">
-<link rel="stylesheet" href="css/shelf.css?v=67">
-<link rel="stylesheet" href="css/look-b.css?v=67">
+<link rel="stylesheet" href="css/draft.css?v=68">
+<link rel="stylesheet" href="css/ask.css?v=68">
+<link rel="stylesheet" href="css/shelf.css?v=68">
+<link rel="stylesheet" href="css/look-a.css?v=68">
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
 <link rel="icon" type="image/png" sizes="32x32" href="assets/datum-favicon-32.png">
 <link rel="icon" type="image/png" sizes="48x48" href="assets/datum-favicon-48.png">
@@ -493,6 +493,16 @@
         <p class="setup-note">Kept in this browser only, on this machine. It is never written into the app, never in the zip, and it goes nowhere except Google.</p>
         <p class="setup-note"><button class="linkish" type="button" data-go="home" id="set-back">Back to the start</button></p>
       </form>
+      <aside class="setfacts">
+        <div class="label">Where the chat stands</div>
+        <dl>
+          <dt>Key</dt><dd id="fact-key">not saved</dd>
+          <dt>Answers from</dt><dd>this lecture's own lines</dd>
+          <dt>On-device model</dt><dd>off</dd>
+          <dt>Stored</dt><dd>this browser, this laptop</dd>
+        </dl>
+        <p>Nothing here is uploaded. With no key the chat still answers, from the lecture alone.</p>
+      </aside>
     </div>
   </section>
 
@@ -604,6 +614,6 @@
   </div>
 </div>
 
-<script type="module" src="js/app.js?v=67"></script>
+<script type="module" src="js/app.js?v=68"></script>
 </body>
 </html>

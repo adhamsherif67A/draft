@@ -219,3 +219,195 @@ html[data-look="a"] #screen-chat .ask-form input,
 html[data-look="a"] #page-ask .ask-form input{border:0;border-bottom:1px solid var(--rule);border-radius:0;background:none}
 html[data-look="a"] #screen-chat .ask-form button,
 html[data-look="a"] #page-ask .ask-form button{background:var(--ink);color:var(--bg);border:0;border-radius:2px}
+
+/* ============ A, taken through every screen ============
+   Same rules as the frames: hairlines, no boxes, no shadows, serif headings,
+   the cream ground, and no panel left as a void. */
+
+html[data-look="a"] .dtop,
+html[data-look="a"] .hdr { border-bottom: 1px solid var(--rule); padding-bottom: 16px; }
+html[data-look="a"] .hrule { display: none; }
+
+/* controls: square, hairline, no shadow */
+html[data-look="a"] .btn,
+html[data-look="a"] .theme,
+html[data-look="a"] .theme-tgl,
+html[data-look="a"] .pill,
+html[data-look="a"] .seg,
+html[data-look="a"] select {
+  box-shadow: none !important;
+  border-radius: 2px;
+  background-image: none;
+}
+html[data-look="a"] .btn { background: none; }
+html[data-look="a"] .btn.btn-primary { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+html[data-look="a"] .btn.danger { background: none; color: #a5341a; border-color: var(--rule); }
+html[data-look="a"] .theme,
+html[data-look="a"] .theme-tgl { background: none; border: 1px solid var(--rule); }
+html[data-look="a"] .pill { border: 1px solid var(--rule); font-size: 9.5px; letter-spacing: .14em; padding: 3px 7px; }
+html[data-look="a"] .seg button { border-radius: 0; box-shadow: none; }
+html[data-look="a"] .seg { border: 1px solid var(--rule); overflow: hidden; }
+html[data-look="a"] .seg button.on { background: var(--ink); color: var(--bg); }
+
+/* every boxed surface becomes a ruled one */
+html[data-look="a"] .table,
+html[data-look="a"] .viewer,
+html[data-look="a"] .facts,
+html[data-look="a"] .panel,
+html[data-look="a"] .setup-card,
+html[data-look="a"] .draw .panels .panel,
+html[data-look="a"] .ai-panel {
+  background: none;
+  border: 0;
+  border-top: 1px solid var(--rule);
+  border-radius: 0;
+  box-shadow: none;
+}
+html[data-look="a"] .table { border-top-color: var(--rule); }
+html[data-look="a"] .thead { background: none; border-bottom: 1px solid var(--rule); }
+html[data-look="a"] .trow { border-radius: 0; border-bottom: 1px solid var(--rule-soft); background: none; }
+html[data-look="a"] .trow.on { background: none; box-shadow: inset 2px 0 0 var(--accent); }
+html[data-look="a"] .facts .frow,
+html[data-look="a"] .facts dl > * { border-bottom: 1px solid var(--rule-soft); }
+html[data-look="a"] .ph { border-bottom: 1px solid var(--rule-soft); }
+
+/* serif headings off the book */
+html[data-look="a"] .setup-card h2,
+html[data-look="a"] .panel h2,
+html[data-look="a"] .draw h1,
+html[data-look="a"] #screen-drawai h1,
+html[data-look="a"] .ai-h,
+html[data-look="a"] .srcpanel h3 {
+  font-family: "Playfair Display", "Amiri", Georgia, serif;
+  font-weight: 400;
+  letter-spacing: -.015em;
+}
+
+/* fields: a ruled line, never a box */
+html[data-look="a"] .setup input,
+html[data-look="a"] .draw input,
+html[data-look="a"] #ai-input,
+html[data-look="a"] #screen-setup input,
+html[data-look="a"] select {
+  border: 0;
+  border-bottom: 1px solid var(--rule);
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+html[data-look="a"] select { border: 1px solid var(--rule); padding: 6px 8px; }
+
+/* the void in the model panel gets a line of its own */
+html[data-look="a"] #screen-draw .panels .panel:nth-child(2) .stage::after {
+  content: "Nothing built yet. The part appears here beside the drawing.";
+  position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+  padding: 0 32px; text-align: center;
+  font-family: "Playfair Display", "Amiri", Georgia, serif; font-style: italic;
+  font-size: 17px; color: var(--faint); pointer-events: none;
+}
+html[data-look="a"] #screen-draw .panels .panel .stage { position: relative; }
+html[data-look="a"] #screen-sheets .viewer { background: none; }
+html[data-look="a"] .dfoot { border-top: 1px solid var(--rule-soft); padding-top: 14px; }
+
+/* settings reads like a page of the notebook, not a form card */
+html[data-look="a"] .setup { padding-top: 28px; }
+html[data-look="a"] .setup-card { padding: 22px 0 0; max-width: 640px; }
+html[data-look="a"] .setup-card .label { font-size: 10px; letter-spacing: .26em; }
+html[data-look="a"] .setup-card h2 { font-size: clamp(28px,3vw,40px); line-height: 1.1; margin: 6px 0 10px; }
+html[data-look="a"] .setup-card .sub { font-size: 14.5px; line-height: 1.7; color: var(--muted); max-width: 62ch; }
+
+/* home: two doors as ruled columns, the covers sit on the paper */
+html[data-look="a"] .demo {
+  background: none; border: 0; border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule);
+  border-radius: 0; box-shadow: none; padding: 18px 0;
+}
+html[data-look="a"] .demo .dh { font-size: 10px; letter-spacing: .26em; color: var(--faint); }
+html[data-look="a"] .door {
+  background: none; border: 0; border-top: 1px solid var(--rule); border-radius: 0; box-shadow: none;
+  padding: 20px 0 26px;
+}
+html[data-look="a"] .door:hover { background: none; }
+html[data-look="a"] .door h2 {
+  font-family: "Playfair Display", "Amiri", Georgia, serif; font-weight: 400;
+  font-size: clamp(26px, 2.6vw, 38px); line-height: 1.1; letter-spacing: -.02em; margin: 18px 0 6px;
+}
+html[data-look="a"] .door h2 .n { font-family: inherit; font-size: .6em; color: var(--faint); }
+html[data-look="a"] .dcover,
+html[data-look="a"] .dcover img { border-radius: 0; box-shadow: none; border: 0; }
+html[data-look="a"] .dcover { border-bottom: 1px solid var(--rule-soft); }
+html[data-look="a"] .door .inside .it,
+html[data-look="a"] .door .inside .it:hover {
+  background: none; border: 0; border-bottom: 1px solid var(--rule-soft); border-radius: 0; box-shadow: none;
+}
+html[data-look="a"] .door .inside .lbl { font-size: 10px; letter-spacing: .26em; color: var(--faint); }
+html[data-look="a"] .doors { gap: 0 56px; }
+html[data-look="a"] .door .go .btn { padding: 11px 18px; }
+html[data-look="a"] .dfoot { border-top: 1px solid var(--rule-soft); }
+
+/* settings: the form on the left, the facts on the right, nothing hanging in space */
+html[data-look="a"] .setup { display: grid; grid-template-columns: minmax(0,620px) minmax(0,1fr); gap: 64px; align-items: start; }
+html[data-look="a"] .setup-card { max-width: none; }
+html[data-look="a"] .setup-card .btn { color: var(--ink); }
+html[data-look="a"] .setup-card .btn.btn-primary { color: var(--bg); }
+html[data-look="a"] .setfacts { border-top: 1px solid var(--rule); padding-top: 18px; }
+html[data-look="a"] .setfacts .label { font-size: 10px; letter-spacing: .26em; color: var(--faint); }
+html[data-look="a"] .setfacts dl { margin: 14px 0 0; display: grid; grid-template-columns: 1fr auto; gap: 0; }
+html[data-look="a"] .setfacts dt,
+html[data-look="a"] .setfacts dd { margin: 0; padding: 11px 0; border-bottom: 1px solid var(--rule-soft); font-size: 13.5px; }
+html[data-look="a"] .setfacts dt { color: var(--muted); }
+html[data-look="a"] .setfacts dd { text-align: end; color: var(--ink); }
+html[data-look="a"] .setfacts p { font-size: 13px; line-height: 1.7; color: var(--muted); margin: 16px 0 0; }
+/* the door covers are drawn on white; multiply lets the paper through */
+html[data-look="a"] .dcover img { mix-blend-mode: multiply; }
+html[data-look="a"][data-theme="dark"] .dcover img { mix-blend-mode: screen; opacity: .9; }
+
+/* buttons carry ink text unless they are the one filled action */
+html[data-look="a"] .btn,
+html[data-look="a"] .btn.line,
+html[data-look="a"] .btn.tiny { color: var(--ink); }
+html[data-look="a"] .btn.btn-primary { color: var(--bg); }
+html[data-look="a"] .btn.danger { color: #a5341a; }
+
+/* the chat page: same rules, its own class names */
+html[data-look="a"] #screen-chat .chat-quick button,
+html[data-look="a"] #screen-chat .quick button,
+html[data-look="a"] #page-ask .chat-quick button {
+  background: none; border: 1px solid var(--rule); border-radius: 2px; box-shadow: none;
+}
+html[data-look="a"] #screen-chat .chat-quick button:hover,
+html[data-look="a"] #page-ask .chat-quick button:hover { border-color: var(--ink); color: var(--ink); }
+html[data-look="a"] #screen-chat input,
+html[data-look="a"] #screen-chat .ask,
+html[data-look="a"] #screen-chat .ask-form,
+html[data-look="a"] #screen-chat .keyrow,
+html[data-look="a"] #screen-chat .chat-key {
+  border: 0; border-radius: 0; background: none; box-shadow: none;
+}
+html[data-look="a"] #screen-chat .ask-form { border-top: 1px solid var(--rule); }
+html[data-look="a"] #screen-chat input { border-bottom: 1px solid var(--rule); border-radius: 0; }
+html[data-look="a"] #screen-chat .msg .bubble { background: none; border: 0; padding: 0; border-radius: 0; }
+html[data-look="a"] #screen-chat .msg.me .bubble {
+  font-family: "Playfair Display", "Amiri", Georgia, serif; font-size: 20px; border: 0; background: none;
+}
+
+/* the lecture page's ask bar and the chat's opening block, same language */
+html[data-look="a"] #screen-lec .ask input,
+html[data-look="a"] #screen-lec .ask-form input {
+  border: 0; border-bottom: 1px solid var(--rule); border-radius: 0; background: none;
+  padding: 14px 2px; font-size: 15px;
+}
+html[data-look="a"] #screen-lec .ask,
+html[data-look="a"] #screen-lec .ask-form {
+  border: 0; border-radius: 0; background: none; box-shadow: none; border-bottom: 1px solid var(--rule);
+}
+html[data-look="a"] #screen-lec .ask button,
+html[data-look="a"] #screen-lec .ask-form button {
+  border-radius: 2px; background: var(--ink); color: var(--bg); border: 0;
+}
+html[data-look="a"] #screen-chat .gchat-empty,
+html[data-look="a"] #screen-chat .chat-start,
+html[data-look="a"] #screen-chat .quickstart {
+  background: none !important; border: 0; border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule);
+  border-radius: 0; padding: 16px 0; box-shadow: none;
+}
+html[data-look="a"] #screen-chat .chat-quick button { background: none !important; border-radius: 2px; }
