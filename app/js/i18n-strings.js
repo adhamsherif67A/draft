@@ -341,6 +341,12 @@ export const PAIRS = [
   ['صوّر صورة تانية', 'Use another photo'],
   ['المقاس الحقيقي', 'Real size'],
   ['ابنِ قطعة الأول.', 'Build a part first.'],
+  /* ---- the parameters ---- */
+  ['بارامترات', 'Parameters'],
+  ['من سطرك', 'From your sentence'],
+  ['غيّر رقم، والرسمة والموديل يتبعوه. ما بيسألش تاني.', 'Change a number and the drawing and the model follow. Nothing is asked again.'],
+  ['اتعدلت بالإيد. الرسمة والموديل بيتبعوا الأرقام دي.', 'Edited by hand. The drawing and the model follow these numbers.'],
+  ['العرض', 'width'],
   /* ---- the iPhone route ---- */
   ['واقع معزز حقيقي من آبل', 'Real AR, AR Quick Look.'],
   ['اضغط على القطعة عشان تقف على مكتبك.', 'Tap the part to stand it on your desk.'],

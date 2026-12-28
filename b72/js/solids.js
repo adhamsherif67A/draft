@@ -316,18 +316,21 @@ export function isoSvg(solids) {
     const nums = p.d.match(/-?\d+(?:\.\d+)?/g) || [];
     for (let i = 0; i < nums.length; i += 2) allPts.push({ x: Number(nums[i]), y: Number(nums[i + 1]) });
   });
-  dims.forEach((d) => d.lines.forEach((l) => {
+  dims.forEach((d) => {
+    if (d.text) allPts.push({ x: d.text.x, y: d.text.y });
+    d.lines.forEach((l) => {
     const nums = l.match(/-?\d+(?:\.\d+)?/g) || [];
-    for (let i = 0; i < nums.length; i += 2) allPts.push({ x: Number(nums[i]), y: Number(nums[i + 1]) });
-  }));
+      for (let i = 0; i < nums.length; i += 2) allPts.push({ x: Number(nums[i]), y: Number(nums[i + 1]) });
+    });
+  });
   if (!allPts.length) return '';
   const x0 = Math.min(...allPts.map((p) => p.x)), x1 = Math.max(...allPts.map((p) => p.x));
   const y0 = Math.min(...allPts.map((p) => p.y)), y1 = Math.max(...allPts.map((p) => p.y));
-  const m = span * 0.07;
+  const m = span * 0.12;   // room for the numbers, which are centred on their line
   const vb = [x0 - m, y0 - m, (x1 - x0) + 2 * m, (y1 - y0) + 2 * m];
   const font = Math.max(5, span * 0.062);
 
-  let svg = '<svg viewBox="' + vb.map((v) => v.toFixed(2)).join(' ') + '" width="100%" height="100%" fill="none" ' +
+  let svg = '<svg viewBox="' + vb.map((v) => v.toFixed(2)).join(' ') + '" width="100%" height="100%" preserveAspectRatio="xMidYMid meet" fill="none" ' +
     'stroke="currentColor" style="color:var(--ink)" stroke-linecap="round" stroke-linejoin="round">';
   parts.forEach((p) => {
     svg += '<path d="' + p.d + '" stroke-width="' + (span * 0.005).toFixed(3) + '"' +

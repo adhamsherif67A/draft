@@ -43,6 +43,7 @@ export function initDraw() {
   sanitizeStack();
   paintStack();
   if (drawStack.prompts.length) { try { replayStack(''); } catch (e) { console.warn('stack replay', e); } }
+  paintParams();
   const canvas = $('#gl');
   // A laptop without graphics acceleration cannot make a WebGL context, and the
   // constructor throws. That must not take the rest of the tool with it: the
@@ -740,7 +741,114 @@ function applySolids(read) {
 
   updateCaption();
   try { buildSolids(solids); } catch (e) { console.warn('solids view', e); }
+  paintParams();
   return { ok: true, say: read.say };
+}
+
+/* ---------- the parameters of the part on screen ----------
+   The sentence builds the part once. After that the numbers are the part's own:
+   every row here is one of them, and changing it redraws the figure and the
+   solid at once. Nothing goes back to the model, because nothing needs to. */
+
+const PARAM_ROWS = {
+  a: { en: 'length', ar: 'الطول' },
+  b: { en: 'width', ar: 'العرض' },
+  h: { en: 'height', ar: 'الارتفاع' }
+};
+
+function restackSolids() {
+  const solids = solidStack;
+  if (!solids || !solids.length) return;
+  let z = 0, x = 0;
+  solids.forEach((s, i) => {
+    if (i === 0) { s.x = 0; s.y = 0; s.z = 0; z = s.h; return; }
+    if (s.stack) { s.x = solids[i - 1].x; s.y = solids[i - 1].y; s.z = z; z += s.h; return; }
+    s.x = x; s.y = 0; s.z = 0; x += s.a + Math.max(10, Math.round(s.a * 0.35));
+  });
+}
+
+function specFromSolids() {
+  const solids = solidStack;
+  if (!solids || !solids.length) return;
+  const minX = Math.min(...solids.map((s) => s.x));
+  const maxX = Math.max(...solids.map((s) => s.x + s.a));
+  const maxY = Math.max(...solids.map((s) => s.y + s.b));
+  const top = Math.max(...solids.map((s) => s.z + s.h));
+  spec = { L: Math.round(maxX - minX), H: Math.round(maxY), T: Math.round(top), n: 0, d: 0,
+    shape: 'plate', from: { L: 'typed', H: 'typed', T: 'typed' } };
+}
+
+function paintParams() {
+  const host = $('#param-panel');
+  const rows = $('#param-rows');
+  if (!host || !rows) return;
+  const items = [];
+  if (solidStack && solidStack.length) {
+    solidStack.forEach((s, i) => {
+      const name = (SOLID_NAME[s.shape] && SOLID_NAME[s.shape].en) || 'Part';
+      ['a', 'b', 'h'].forEach((k) => {
+        if (s.shape === 'cyl' && k === 'b') return;          // a cylinder is round: one width
+        items.push({ i, k, name, label: PARAM_ROWS[k].en, v: s[k], max: 300 });
+      });
+    });
+  } else if (spec && spec.L) {
+    items.push({ i: -1, k: 'L', name: '', label: 'length', v: spec.L, max: 600 });
+    items.push({ i: -1, k: 'H', name: '', label: 'height', v: spec.H, max: 600 });
+    items.push({ i: -1, k: 'T', name: '', label: 'thickness', v: spec.T, max: 200 });
+    // holes are a row only when the part has them: a zero is not a dimension
+    const holes = spec.holes && spec.holes.length ? spec.holes.length : (spec.n || 0);
+    if (holes && spec.d) {
+      items.push({ i: -1, k: 'd', name: '', label: 'hole Ø', v: spec.d, max: 100 });
+      items.push({ i: -1, k: 'n', name: '', label: 'holes', v: holes, max: 12 });
+    }
+  }
+  if (!items.length) { host.hidden = true; rows.innerHTML = ''; return; }
+  host.hidden = false;
+  rows.innerHTML = items.map((it) => {
+    const id = 'p' + it.k + it.i;
+    return '<label class="prow" for="' + id + '">' +
+      '<span class="pl">' + (it.name ? T(it.name) + ' · ' : '') + T(it.label) + '</span>' +
+      '<input class="pv" id="' + id + '" type="number" inputmode="decimal" min="0" step="1" ' +
+        'data-k="' + it.k + '" data-i="' + it.i + '" value="' + it.v + '">' +
+      '<input class="pr" type="range" min="1" max="' + it.max + '" step="1" ' +
+        'data-k="' + it.k + '" data-i="' + it.i + '" value="' + Math.min(it.max, it.v) + '">' +
+      '<span class="pu">mm</span></label>';
+  }).join('');
+  rows.querySelectorAll('input').forEach((el) => {
+    el.addEventListener('input', () => applyParam(el.dataset.k, Number(el.dataset.i), Number(el.value)));
+  });
+}
+
+function applyParam(k, i, raw) {
+  if (!Number.isFinite(raw)) return;
+  const v = Math.max(k === 'n' ? 0 : 1, Math.round(raw));
+  const st = $('#cad-status');
+  if (solidStack && solidStack.length && i >= 0) {
+    const s = solidStack[i];
+    if (!s) return;
+    // editing one side of a cube makes it a box: the numbers win over the word
+    if (s.shape === 'cube' && v !== s[k]) s.shape = 'prism';
+    s[k] = v;
+    if (s.shape === 'cube') { s.a = s.b = s.h = v; }
+    if ((s.shape === 'cyl' || s.shape === 'pyramid') && k === 'a') { s.b = v; }
+    restackSolids();
+    try { buildSolids(solidStack.map((q) => ({ ...q }))); } catch (e) { console.warn('params model', e); }
+    const host = $('#draw-plan');
+    if (host) host.innerHTML = isoSvg(solidStack);
+    specFromSolids();
+    updateCaption();
+    if (st) { st.textContent = T('Edited by hand. The drawing and the model follow these numbers.'); st.classList.add('ok'); }
+  } else if (spec) {
+    typedSpec = { ...(typedSpec || {}), [k]: v };
+    if (k === 'L' || k === 'H' || k === 'T') {
+      const box = $('#dims-input');
+      if (box) box.value = [typedSpec.L ?? spec.L, typedSpec.H ?? spec.H, typedSpec.T ?? spec.T].join(' × ');
+    }
+    recompute();
+    if (st) { st.textContent = T('Edited by hand. The drawing and the model follow these numbers.'); st.classList.add('ok'); }
+  }
+  // the row that was not dragged follows the one that was
+  paintParams();
 }
 
 function nudge(el) {
@@ -772,6 +880,7 @@ export function clearDrawing() {
     st.textContent = T('Clean sheet. Type a part and press Build it.');
     st.classList.remove('ok');
   }
+  paintParams();
 }
 
 async function runDescribe() {
@@ -835,6 +944,9 @@ async function runDescribe() {
     if (got) { built = applySpec(got); how = 'the numbers in your sentence'; }
   }
   if (built && built.ok) {
+    // a flat part is not a stack: the solids from the last sentence go
+    solidStack = null;
+    paintParams();
     // A finished part gets its own small check, so the eye sees it landed.
     if (status) {
       status.textContent = '';
@@ -957,6 +1069,7 @@ function recompute() {
   if (refused) {
     clearModel();
     updateCaption();
+    paintParams();
     return;
   }
 
