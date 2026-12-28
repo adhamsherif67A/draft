@@ -411,3 +411,16 @@ html[data-look="a"] #screen-chat .quickstart {
   border-radius: 0; padding: 16px 0; box-shadow: none;
 }
 html[data-look="a"] #screen-chat .chat-quick button { background: none !important; border-radius: 2px; }
+
+/* the ask page inside the notebook: no rounded wrapper around the suggestions */
+html[data-look="a"] #page-ask [class] { border-radius: 0; }
+html[data-look="a"] #page-ask :has(> .chat-quick),
+html[data-look="a"] #page-ask .chat-quick,
+html[data-look="a"] #page-ask .ask {
+  border: 0; background: none; box-shadow: none; padding: 0;
+}
+html[data-look="a"] #page-ask .chat-quick { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+html[data-look="a"] #page-ask .chat-quick button {
+  background: none; border: 1px solid var(--rule); border-radius: 0; text-align: start; padding: 12px 14px;
+}
+html[data-look="a"] #page-ask .ask-form { border-top: 1px solid var(--rule); margin-top: 14px; padding-top: 10px; }
