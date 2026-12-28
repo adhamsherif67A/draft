@@ -27,6 +27,18 @@ export function initDraw() {
   if (desc) desc.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); runDescribe(); } });
   const clr = $('#draw-clear');
   if (clr) clr.addEventListener('click', clearDrawing);
+  // the part on a real desk: its own module, loaded on the click, so the
+  // drawing path never waits for a camera
+  const arBtn = $('#ar-open');
+  if (arBtn) arBtn.addEventListener('click', async () => {
+    let ar;
+    try { ar = await import('./ar.js'); } catch (e) { toast('The desk view could not load.'); return; }
+    if (ar.arIsOpen()) { ar.closeAR(); arBtn.classList.remove('on'); return; }
+    const part = partForAR();
+    if (!part) { toast(T('Build a part first.')); return; }
+    arBtn.classList.add('on');
+    ar.openAR({ host: $('#model-stage'), geos: part.geos, dims: part.dims, onClose: () => arBtn.classList.remove('on') });
+  });
   // a drawing keeps its prompts: open the screen and the stack comes back with it
   sanitizeStack();
   paintStack();
@@ -637,7 +649,7 @@ function prismGeometry(base, depth, height) {
   return g;
 }
 
-function solidGeometry(s) {
+export function solidGeometry(s) {
   if (s.shape === 'cyl') {
     const g = new THREE.CylinderGeometry(s.a / 2, s.a / 2, s.h, 48);
     g.translate(s.x + s.a / 2, s.z + s.h / 2, s.y + s.b / 2);
@@ -682,6 +694,26 @@ function buildSolids(solids) {
   });
   markModel(true);
   frame();
+}
+
+/* What the desk view needs: the same geometry the panel draws, in millimetres,
+   and the part's own measurements for the label beside it. */
+export function partForAR() {
+  if (solidStack && solidStack.length) {
+    const minX = Math.min(...solidStack.map((s) => s.x));
+    const maxX = Math.max(...solidStack.map((s) => s.x + s.a));
+    const maxY = Math.max(...solidStack.map((s) => s.y + s.b));
+    const top = Math.max(...solidStack.map((s) => s.z + s.h));
+    return {
+      geos: solidStack.map((s) => solidGeometry({ ...s })),
+      dims: fmt(maxX - minX) + ' \u00d7 ' + fmt(maxY) + ' \u00d7 ' + fmt(top) + ' mm'
+    };
+  }
+  if (mesh && mesh.geometry) {
+    const s = spec || {};
+    return { geos: [mesh.geometry.clone()], dims: fmt(s.L) + ' \u00d7 ' + fmt(s.H) + ' \u00d7 ' + fmt(s.T) + ' mm' };
+  }
+  return null;
 }
 
 function applySolids(read) {
@@ -951,6 +983,8 @@ function clearModel() {
 function markModel(has) {
   const stage = $('#model-stage');
   if (stage) stage.classList.toggle('has-part', !!has);
+  const arBtn = $('#ar-open');
+  if (arBtn) arBtn.disabled = !has;
 }
 
 function updateCaption() {

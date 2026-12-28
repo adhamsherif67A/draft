@@ -607,3 +607,51 @@ html[dir="rtl"] .cap, html[dir="rtl"] .dstack-h, html[dir="rtl"] .entry, html[di
 html[dir="rtl"] .back{direction:rtl}
 html[dir="rtl"] input, html[dir="rtl"] textarea{direction:rtl; text-align:right}
 html[dir="rtl"] input[type="text"]#cad-desc{direction:rtl}
+
+/* ---------- the part on a real desk ---------- */
+.panel .ph .ph-r{display:flex;align-items:center;gap:9px}
+.panel .ph .ar-open{
+  font:inherit;font-size:8.5px;letter-spacing:.2em;text-transform:uppercase;line-height:1;
+  color:var(--accent);background:none;border:1px solid var(--rule);border-radius:var(--radius);
+  padding:5px 8px;cursor:pointer;transition:border-color .3s var(--ease),background .3s var(--ease),color .3s var(--ease);
+}
+.panel .ph .ar-open:hover{border-color:var(--accent);background:rgba(194,65,12,.06)}
+.panel .ph .ar-open.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.panel .ph .ar-open:disabled{color:var(--faint);border-color:var(--rule-soft);background:none;cursor:default}
+
+.stage .ar{position:absolute;inset:0;z-index:3;background:#0A0A0B;overflow:hidden}
+.stage .ar-video,.stage .ar-photo{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:none}
+.stage .ar-photo{background-size:cover;background-position:center}
+.stage .ar-canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.stage .ar-top{position:absolute;inset:11px 11px auto 11px;display:flex;align-items:flex-start;justify-content:space-between;gap:10px;pointer-events:none}
+.stage .ar-hint{
+  font-size:11px;line-height:1.45;color:#F2EDE4;background:rgba(10,10,11,.62);
+  padding:7px 10px;border-radius:var(--radius);max-width:72%;
+}
+.stage .ar-x{
+  pointer-events:auto;font:inherit;font-size:9px;letter-spacing:.18em;text-transform:uppercase;line-height:1;
+  color:#F2EDE4;background:rgba(10,10,11,.62);border:1px solid rgba(242,237,228,.3);
+  border-radius:var(--radius);padding:8px 10px;cursor:pointer;white-space:nowrap;
+}
+.stage .ar-x:hover{border-color:#F2EDE4}
+.stage .ar-shot{
+  position:absolute;inset:auto auto 112px 11px;display:none;
+  font:inherit;font-size:9.5px;letter-spacing:.16em;text-transform:uppercase;line-height:1;
+  color:#0A0A0B;background:#F2EDE4;border:0;border-radius:var(--radius);padding:10px 12px;cursor:pointer;
+}
+.stage .ar-foot{position:absolute;inset:auto 11px 11px 11px;display:flex;flex-direction:column;gap:3px;color:#F2EDE4;pointer-events:none}
+.stage .ar-mode{font-size:8.5px;letter-spacing:.18em;text-transform:uppercase;color:#E8722C;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stage .ar-dims{font-size:12.5px;font-variant-numeric:tabular-nums;letter-spacing:.01em}
+.stage .ar-note{font-size:10px;line-height:1.45;color:rgba(242,237,228,.72);max-width:44ch}
+.stage .ar-ql{position:absolute;inset:52px 11px 64px;display:flex;align-items:center;justify-content:center;text-decoration:none}
+.stage .ar-ql img{max-width:100%;max-height:100%;border-radius:var(--radius);box-shadow:0 18px 40px -22px rgba(0,0,0,.8)}
+.stage .ar-dl{position:absolute;inset:auto auto 40px 11px;font-size:9.5px;letter-spacing:.16em;text-transform:uppercase;color:rgba(242,237,228,.72);text-decoration:none;border-bottom:1px solid rgba(242,237,228,.35);padding-bottom:2px}
+.stage .ar-dl:hover{color:#F2EDE4;border-color:#F2EDE4}
+
+/* the iPhone screen stacks its pieces instead of layering them */
+.stage .ar.ar--ql{display:flex;flex-direction:column;gap:8px;padding:11px}
+.stage .ar.ar--ql .ar-top{position:static}
+.stage .ar.ar--ql .ar-ql{position:static;flex:1 1 auto;min-height:0;display:flex;align-items:center;justify-content:center;margin:0}
+.stage .ar.ar--ql .ar-ql img{max-width:100%;max-height:100%;object-fit:contain}
+.stage .ar.ar--ql .ar-dl{position:static;align-self:flex-start}
+.stage .ar.ar--ql .ar-foot{position:static}
