@@ -28,6 +28,7 @@ export function initDraw() {
   const clr = $('#draw-clear');
   if (clr) clr.addEventListener('click', clearDrawing);
   // a drawing keeps its prompts: open the screen and the stack comes back with it
+  sanitizeStack();
   paintStack();
   if (drawStack.prompts.length) { try { replayStack(''); } catch (e) { console.warn('stack replay', e); } }
   const canvas = $('#gl');
@@ -527,6 +528,24 @@ function saveStack() {
 
 const escAttr = (t) => String(t || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
 
+/* Two lines that say the same thing are one line: a stack saved before this
+   rule existed is cleaned the moment it is read, so old duplicates go too. */
+const promptKey = (t) => String(t || '').trim().replace(/\s+/g, ' ').toLowerCase();
+function sanitizeStack() {
+  const seen = new Set();
+  const out = [];
+  drawStack.prompts.forEach((p) => {
+    const k = promptKey(p && p.t);
+    if (!k || seen.has(k)) return;
+    seen.add(k);
+    out.push(p);
+  });
+  if (out.length !== drawStack.prompts.length) {
+    drawStack.prompts = out;
+    saveStack();
+  }
+}
+
 function paintStack() {
   const host = $('#draw-stack'), list = $('#dstack-list'), n = $('#dstack-n');
   if (!host || !list) return;
@@ -728,17 +747,24 @@ async function runDescribe() {
   // A solid, or a stack of solids, is read here: the words and the numbers are
   // enough, so this works offline and answers the same way every time.
   let asSolid = parseSolids(desc);
-  // a follow-up prompt ("a prism on top") has no numbers of its own: it is
-  // sized from the solid already standing there, and the panel says so
+  // A sentence that carries its own numbers is a whole part: it starts a fresh
+  // drawing rather than stacking on the one before it. A follow-up with no
+  // numbers of its own ("a prism on top") is sized from the solid already
+  // standing there, and only that kind is appended to the stack.
+  const ownNumbers = !!(asSolid && asSolid.solids);
   if (!asSolid.solids && solidStack && solidStack.length) {
     const last = solidStack[solidStack.length - 1];
     asSolid = parseSolids(desc + ' ' + last.a + ' by ' + last.b + ' by ' + last.h);
   }
   if (asSolid && asSolid.solids) {
-    // The same sentence twice is one line, not two solids on top of each other.
-    // A line already in the stack is rebuilt as it stands, never appended.
-    const key = (t) => String(t || '').trim().replace(/\s+/g, ' ').toLowerCase();
-    if (!drawStack.prompts.some((p) => key(p.t) === key(desc))) {
+    const k = promptKey(desc);
+    if (ownNumbers) {
+      const only = drawStack.prompts.length === 1 && promptKey(drawStack.prompts[0].t) === k;
+      if (!only) {
+        drawStack.prompts = [{ t: desc, at: new Date().toISOString() }];
+        saveStack();
+      }
+    } else if (!drawStack.prompts.some((p) => promptKey(p.t) === k)) {
       drawStack.prompts.push({ t: desc, at: new Date().toISOString() });
       saveStack();
     }
