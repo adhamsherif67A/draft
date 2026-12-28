@@ -307,8 +307,9 @@ function paintLec() {
     work.innerHTML = `
       <div class="srcpanel">
         <h3>This lecture's sources</h3>
-        ${srcs.map(([k, t, m]) => `<div class="srow"><span class="chip${k === 'REC' ? ' chip-accent' : ''}" dir="ltr">${escapeHtml(k)}</span>` +
+        ${srcs.map(([k, t, m]) => `<div class="srow" role="button" tabindex="0" data-src="${escapeHtml(k)}" aria-label="Open ${escapeHtml(t)}"><span class="chip${k === 'REC' ? ' chip-accent' : ''}" dir="ltr">${escapeHtml(k)}</span>` +
           `<span class="t" dir="auto">${isoText(t)}</span><span class="m mono" dir="ltr">${escapeHtml(m)}</span></div>`).join('')}
+        <div class="srcview" id="srcview" hidden></div>
         <div class="openwrap"><button class="btn btn-sm" id="lec-open">Open notebook</button>
           <button class="btn btn-sm del" id="lec-del">Delete</button></div>
       </div>
@@ -326,6 +327,7 @@ function paintLec() {
         </div>
       </div>`;
     $('#lec-open').addEventListener('click', () => openBook(sel));
+    paintSourceViewer(sel);
     const del = $('#lec-del');
     if (del) {
       let armed = false;
@@ -2234,3 +2236,74 @@ function renderSources(lec) {
     switchTab('expl');
   } catch (e) {}
 })();
+
+
+/* ---------- the source viewer: what the app actually keeps ----------
+   A source is its text, not its file. The rows open the transcript with its
+   timecodes, or the text an added file gave the lecture, and a line goes
+   back into the notebook at that line. */
+function svNorm(s) {
+  return String(s || '')
+    .replace(/[\u064B-\u065F\u0670\u0640]/g, '')
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .trim()
+    .toLowerCase();
+}
+
+function paintSourceViewer(lec) {
+  const segs = Array.isArray(lec.segments) ? lec.segments.filter(s => s && String(s.text || '').trim()) : [];
+  const rows = document.querySelectorAll('#screen-lec .srow[data-src]');
+  const box = document.getElementById('srcview');
+  if (!box || !rows.length) return;
+  const grid = document.querySelector('#screen-lec .work');
+  if (grid && box.parentElement !== grid) grid.appendChild(box);
+  const render = (kind) => {
+    if (!segs.length) {
+      box.hidden = false;
+      box.innerHTML = '<div class="svh"><span>This source</span><button type="button" class="btn btn-sm" id="sv-close">Close</button></div>' +
+        '<div class="svnote">This source was read for its text and the lecture keeps what it said. The original file itself is not kept in the app.</div>';
+    } else {
+      box.hidden = false;
+      box.innerHTML = '<div class="svh"><span>' + (kind === 'REC' ? 'Lecture recording' : 'What this lecture holds') +
+        '</span><span class="svn">' + segs.length + ' lines</span>' +
+        '<button type="button" class="btn btn-sm" id="sv-close">Close</button></div>' +
+        segs.map((sg, i) => '<button type="button" class="svline" data-line="' + i + '">' +
+          '<span class="mono svt" dir="ltr">' + (sg.t0 != null ? mmss(sg.t0) : String(i + 1).padStart(2, '0')) + '</span>' +
+          '<span class="svx" dir="auto">' + isoText(sg.text) + '</span></button>').join('');
+    }
+    const close = document.getElementById('sv-close');
+    if (close) close.addEventListener('click', () => { box.hidden = true; });
+    box.querySelectorAll('.svline').forEach(b => b.addEventListener('click', () => {
+      const sg = segs[Number(b.dataset.line)];
+      const words = svNorm((sg && sg.text) || '').split(' ').filter(Boolean);
+      openBook(lec);
+      if (!words.length) return;
+      setTimeout(() => {
+        const cover = document.getElementById('open-book');
+        if (cover && cover.offsetParent !== null) cover.click();
+      }, 320);
+      setTimeout(() => {
+        const root = document.getElementById('screen-book');
+        if (!root) return;
+        const els = [...root.querySelectorAll('p, li')].filter(el => el.textContent.trim().length > 8);
+        let hit = null;
+        for (const n of [10, 7, 5]) {
+          const probe = words.slice(0, n).join(' ');
+          if (!probe) continue;
+          const found = els.filter(el => svNorm(el.textContent).indexOf(probe) >= 0);
+          if (found.length) { found.sort((a, b) => a.textContent.length - b.textContent.length); hit = found[0]; break; }
+        }
+        if (!hit) return;
+        hit.scrollIntoView({ block: 'center', behavior: 'smooth' });
+        hit.classList.add('sv-hit');
+        setTimeout(() => hit.classList.remove('sv-hit'), 2200);
+      }, 500);
+    }));
+    box.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  };
+  rows.forEach(row => {
+    const kind = row.dataset.src;
+    row.addEventListener('click', () => render(kind));
+    row.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); render(kind); } });
+  });
+}
