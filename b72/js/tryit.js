@@ -136,7 +136,9 @@ async function build(text) {
     group.add(e); meshes.push(e);
   });
   frame();
-  if (dim) dim.textContent = got.dims;
+  // a size is Latin digits and a multiplication sign: isolate it or Arabic
+  // reads it backwards
+  if (dim) dim.textContent = '\u2066' + got.dims + '\u2069';
 }
 
 function frame() {

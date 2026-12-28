@@ -111,7 +111,7 @@ async function applyLogo(url) {
   decal = url;
   decalTex = null;
   paintModel();
-  if (status) { status.textContent = T('The logo is on the face of the coin.') + ' ' + total(); status.classList.add('ok'); }
+  if (status) { status.textContent = T('The logo is on the face of the coin.') + ' ' + isoDims(); status.classList.add('ok'); }
   const again = await import('./ar.js?v=' + (window.__BUILD || '0')).catch(() => null);
   if (again && again.arIsOpen && again.arIsOpen()) { again.closeAR(); await openAR(); }
 }
@@ -306,7 +306,7 @@ async function build(text) {
     status.textContent = (via === 'model'
       ? M('Read by the model.', 'اتقريت بالموديل.')
       : M('Read offline, on this device.', 'اتقريت على الجهاز، من غير نت.'))
-      + ' ' + total();
+      + ' ' + isoDims();
     status.classList.add('ok');
   }
 }
@@ -321,7 +321,7 @@ function buildFlat(got, text) {
   const holes = plate.n && plate.d ? ' · ' + plate.n + ' × Ø' + plate.d + ' mm' : '';
   say('app', T('Built it:') + ' ' + T('plate') + ' ' + plate.L + ' × ' + plate.H + ' × ' + plate.T + ' mm' + holes + '.');
   say('app', T('Change any number under the model and it follows. Nothing is asked again.'));
-  if (status) { status.textContent = T('Built from your sentence.') + ' ' + total(); status.classList.add('ok'); }
+  if (status) { status.textContent = T('Built from your sentence.') + ' ' + isoDims(); status.classList.add('ok'); }
 }
 
 // the flat path hands back an outline, not a solid: this pushes it to a
@@ -351,6 +351,11 @@ function paintFlat() {
     new THREE.LineBasicMaterial({ color: dark ? 0xEDE6DA : 0x1B2A41, transparent: true, opacity: 0.62 }));
   group.add(e); meshes.push(e);
   frame();
+}
+
+function isoDims() {
+  // the size is Latin digits in an Arabic sentence: isolate it or it reads back to front
+  return '\u2066' + total() + '\u2069';
 }
 
 function total() {
@@ -545,7 +550,7 @@ function setParam(k, i, raw, from) {
         s2[k2], from, rowName(j) + ' · ' + T(ROWS[k2]));
     });
   });
-  if (status) { status.textContent = T('Edited by hand.') + ' ' + total(); status.classList.add('ok'); }
+  if (status) { status.textContent = T('Edited by hand.') + ' ' + isoDims(); status.classList.add('ok'); }
 }
 
 function setPlate(k, raw, from) {
@@ -561,7 +566,7 @@ function setPlate(k, raw, from) {
   });
   // a hole row that did not exist yet (holes set from nothing) needs its markup
   if (plate.d && !params.querySelector('input.pr[data-p="d"]')) paintParams(from);
-  if (status) { status.textContent = T('Edited by hand.') + ' ' + total(); status.classList.add('ok'); }
+  if (status) { status.textContent = T('Edited by hand.') + ' ' + isoDims(); status.classList.add('ok'); }
 }
 
 /* ---------- the files ---------- */
