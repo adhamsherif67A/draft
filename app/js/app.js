@@ -1562,6 +1562,106 @@ async function chatAsk(q) {
   finish();
 }
 
+/* ---------- امتحني: an exam from the lecture, answers kept back ---------- */
+const quiz = { busy: false };
+
+/* The model is asked for numbered questions with the answer on the next line.
+   Whatever comes back is split on that shape; a line that is not numbered stays
+   with the question above it, so a wrapped question is not cut in half. */
+function quizCards(text) {
+  const lines = String(text || '').split(/\n+/).map(s => s.trim()).filter(Boolean);
+  const cards = [];
+  let cur = null;
+  for (const line of lines) {
+    const m = line.match(/^(?:س|سؤال|Q|Question)?\s*([\d\u0660-\u0669]+)\s*[.):\-]\s*(.+)$/);
+    if (m) {
+      if (cur) cards.push(cur);
+      // The answer is often on the same line, after a marker: split it off.
+      const rest = m[2];
+      const split = rest.match(/^(.*?)(?:\s*[—–-]\s*)?(?:الإجابة|الاجابة|الجواب|ج|A|Answer)\s*[:：]\s*(.+)$/);
+      cur = split ? { q: split[1].trim(), a: split[2].trim() } : { q: rest.trim(), a: '' };
+      continue;
+    }
+    const ans = line.match(/^(?:[•\-–—]\s*)?(?:الإجابة|الاجابة|الجواب|جواب|ج|A|Answer)\s*[\d\u0660-\u0669]*\s*[:：.\-)]?\s*(.+)$/);
+    if (ans && cur && !cur.a) { cur.a = ans[1].trim(); continue; }
+    // The answer is normally the next line, with no marker at all.
+    if (cur && !cur.a) { cur.a = line.replace(/^(?:[•\-–—]\s*)/, '').trim(); continue; }
+    if (cur && cur.a) { cur.a += ' ' + line; }
+  }
+  if (cur) cards.push(cur);
+  // Anything still carrying an inline marker is split here, whatever shape it came in.
+  for (const c of cards) {
+    if (c.a) continue;
+    const m = c.q.match(/^(.*?)\s*(?:الإجابة|الاجابة|الجواب)\s*[:：]\s*(.+)$/);
+    if (m) { c.q = m[1].trim(); c.a = m[2].trim(); }
+  }
+  return cards.filter(c => c.q && c.q.length > 4);
+}
+
+function quizHtml(text) {
+  const cards = quizCards(text);
+  if (cards.length < 2) return isoText(text);
+  return '<div class="quizbox">' + cards.map((c, i) =>
+    '<div class="qcard"><div class="qq"><span class="qn" dir="ltr">' + (i + 1) + '.</span> ' + isoText(c.q) + '</div>' +
+    (c.a ? '<button type="button" class="reveal">اعرض الإجابة</button><div class="qa" hidden>' + isoText(c.a) + '</div>' : '') +
+    '</div>').join('') + '</div>';
+}
+
+function wireQuiz(box) {
+  if (!box) return;
+  box.querySelectorAll('.reveal').forEach(b => b.addEventListener('click', () => {
+    const a = b.nextElementSibling;
+    if (!a) return;
+    a.hidden = false;
+    b.remove();
+  }));
+}
+
+async function startQuiz() {
+  const lec = chat.lec || window.__curLec || lastLecture();
+  if (!lec || quiz.busy) return;
+  quiz.busy = true;
+  const btn = $('#quiz-start');
+  if (btn) btn.disabled = true;
+  const empty = $('#chat-empty'); if (empty) empty.style.display = 'none';
+  const me = chatBubble('me');
+  if (me) me.querySelector('.bubble').textContent = 'امتحني';
+  const a = chatBubble('bot');
+  const body = a && a.querySelector('.bubble');
+  if (a) a.classList.add('streaming');
+  const near = lectureContext('امتحان');
+  if (body) body.innerHTML = isoText('بجهز خمس أسئلة من المحاضرة…');
+  const question = 'اعمل خمس أسئلة قصيرة من المحاضرة، كل سؤال في سطر، وإجابته في السطر اللي بعده.';
+  let text = '';
+  if (!hasKey() && near.length) {
+    try {
+      const r = await askProxy({ system: systemPrompt(lec, near, { instruction: true }), question, temperature: 0.3, maxOutputTokens: 900, timeoutMs: 12000 });
+      if (r && r.ok && r.text) text = splitCitation(r.text).text;
+    } catch (e) {}
+  }
+  if (!text && near.length) {
+    try {
+      let acc = '';
+      await streamAnswer({ lec, lines: near, history: [], question, instruction: true, onToken: (t) => { acc += t; } });
+      text = splitCitation(acc).text;
+    } catch (e) {}
+  }
+  if (!text) {
+    const local = localAnswer('اعمل امتحان من المحاضرة', near, { instruction: true, en: lecEn(lec) });
+    text = local.text;
+  }
+  if (body) { body.innerHTML = quizHtml(text); wireQuiz(body); }
+  chat.history.push({ role: 'user', parts: [{ text: 'امتحني' }] });
+  chat.history.push({ role: 'model', parts: [{ text }] });
+  if (a) a.classList.remove('streaming');
+  const log = $('#chat-log'); if (log) log.scrollTop = log.scrollHeight;
+  quiz.busy = false;
+  if (btn) btn.disabled = false;
+}
+
+const qs = $('#quiz-start');
+if (qs) qs.addEventListener('click', () => startQuiz());
+
 $('#ask-form').addEventListener('submit', (e) => {
   e.preventDefault();
   const box = $('#ask-input');
