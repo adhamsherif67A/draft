@@ -186,12 +186,23 @@ function lecMetaLine(l) {
    answer says it plainly, in the same place, so it can never be mistaken. */
 function byLabel(lec, by) {
   const en = lecEn(lec);
+  if (by === 'outside') {
+    return en ? 'Answered by the model; part of this is not from the lecture.'
+              : 'الإجابة من الموديل، والجزء ده من برّه المحاضرة.';
+  }
   if (by === 'model') {
-    return en ? 'Answered by the model, using only this lecture.'
-              : 'الإجابة من الموديل، وكل اللي استخدمه سطور المحاضرة.';
+    return en ? 'Answered by the model, from this lecture.'
+              : 'الإجابة من الموديل، من سطور المحاضرة.';
   }
   return en ? "Answered from the lecture's own lines."
             : 'الإجابة من سطور المحاضرة نفسها، من غير موديل.';
+}
+
+/* Which lines an answer actually stood on. A [[0]] from the model means it
+   answered without the lecture, and that has to show under the answer. */
+function usedLines(list, near) {
+  const n = (list || []).map(Number).filter(x => Number.isFinite(x) && x > 0);
+  return n.length ? [near[n[0] - 1]].filter(Boolean) : [];
 }
 
 function ansHTML(a, i) {
@@ -415,7 +426,8 @@ async function runLecAsk(lec, q) {
       });
       const cut = splitCitation(acc);
       if (cut.text && !isRefusal(cut.text)) {
-        entry = { q, text: cut.text, by: 'model', lines: cut.used.length ? [near[cut.used[0] - 1]] : [] };
+        const lines = usedLines(cut.used, near);
+        entry = { q, text: cut.text, by: lines.length ? 'model' : 'outside', lines };
       }
     } catch (e) { entry = null; }
   }
@@ -429,8 +441,8 @@ async function runLecAsk(lec, q) {
       });
       const cut = (r && r.ok && r.text) ? splitCitation(r.text) : null;
       if (cut && cut.text && !isRefusal(cut.text)) {
-        const n = (r.used && r.used.length) ? r.used[0] : (cut.used.length ? cut.used[0] : 0);
-        entry = { q, text: cut.text, by: 'model', lines: n ? [near[n - 1]] : [] };
+        const lines = usedLines((r.used && r.used.length) ? r.used : cut.used, near);
+        entry = { q, text: cut.text, by: lines.length ? 'model' : 'outside', lines };
       }
     } catch (e) { entry = null; }
   }
@@ -461,7 +473,11 @@ function logAsk(q, entry, lec) {
   a = a.replace(/\s+/g, ' ').trim();
   if (a.length > 1800) a = a.slice(0, 1797).trim() + '…';
   const first = entry.lines && entry.lines[0];
-  const cite = entry.none ? 'not in this lecture' : (first ? ('REC ' + (first.src || mmss(first.t0))) : 'REC');
+  // An answer that stood on no line carries no source chip: a bare "REC" would
+  // read as if it had one.
+  const cite = entry.none ? 'not in this lecture'
+    : (first ? ('REC ' + (first.src || first.at || (first.t0 != null ? mmss(first.t0) : ''))).trim()
+             : (entry.by === 'outside' ? '' : 'REC'));
   const lines = (entry.lines || []).slice(0, 3).map(l => ({
     t: String(l.text || '').replace(/\s+/g, ' ').trim(),
     at: l.src || l.at || (l.t0 != null ? mmss(l.t0) : '')
@@ -1548,10 +1564,9 @@ async function chatAsk(q) {
       if (cut && cut.text && !isRefusal(cut.text)) {
         say(cut.text);
         chat.history.push({ role: 'model', parts: [{ text: cut.text }] });
-        const numbers = (r.used && r.used.length) ? r.used : cut.used;
-        const cited = numbers.length ? near[numbers[0] - 1] : null;
-        keepSrc(cited || bestLine(near, cut.text));
-        note(byLabel(lec, 'model'));
+        const lines = usedLines((r.used && r.used.length) ? r.used : cut.used, near);
+        if (lines.length) { keepSrc(lines[0]); note(byLabel(lec, 'model')); }
+        else { keepSrc(null); note(byLabel(lec, 'outside')); }
         finish();
         return;
       }
@@ -1599,8 +1614,9 @@ async function chatAsk(q) {
       note(byLabel(lec, 'lines'));
     } else {
       say(text || (en ? 'No answer came back. Ask again.' : 'مفيش رد. جرّب تسأل تاني.'));
-      keepSrc(used.length ? near[used[0] - 1] : bestLine(near, text));
-      note(byLabel(lec, 'model'));
+      const usedOk = usedLines(used, near);
+      if (usedOk.length) { keepSrc(usedOk[0]); note(byLabel(lec, 'model')); }
+      else { keepSrc(null); note(byLabel(lec, 'outside')); }
     }
     chat.history.push({ role: 'model', parts: [{ text }] });
   } catch (e) {
