@@ -710,6 +710,18 @@ html.cadx-lock, html.cadx-lock body{overflow:hidden}
   .cadx-chat{border-right:0;border-bottom:1px solid var(--rule)}
   .cadx-params{max-height:none}
 }
+@media (max-width:700px){
+  /* two clean rows in the build header: what it built, then the three buttons */
+  .cadx-h{flex-wrap:wrap;row-gap:10px}
+  .cadx-tt{width:100%;justify-content:space-between;align-items:baseline;gap:10px}
+  .cadx-st{font-size:11px;flex:1 1 auto;min-width:0;text-align:right}
+  .cadx-hr{margin-left:auto}
+  /* the viewer keeps a real height on a phone instead of collapsing to nothing */
+  .cadx-b{grid-template-rows:minmax(0,1fr) auto}
+  .cadx-side{max-height:62vh}
+  .cadx-view{min-height:240px}
+  .cadx-params{max-height:24vh}
+}
 
 #cadx .cadx-view .ar-open{
   font:inherit;font-size:8.5px;letter-spacing:.2em;text-transform:uppercase;line-height:1;

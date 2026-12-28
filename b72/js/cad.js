@@ -125,14 +125,25 @@ function paintExamples() {
   host.innerHTML = '<span class="cadx-exl">' + M('Examples', 'أمثلة') + '</span>' +
     EXAMPLES.map((x, i) => '<button class="cadx-exb" type="button" data-ex="' + i + '">' + M(x.en, x.ar || x.en) + '</button>').join('');
   host.querySelectorAll('[data-ex]').forEach((b) => {
-    b.addEventListener('click', () => {
+    b.addEventListener('click', async () => {
       const x = EXAMPLES[Number(b.dataset.ex)];
       if (!x) return;
       input.value = x.say;
       say('you', x.say);
-      build(x.say);
+      await build(x.say);
+      // one tap, one part, and the desk view is already open under the thumb.
+      // Apple's Quick Look still needs his own tap on the picture, so the panel
+      // comes up with that picture ready instead of pretending to launch it.
+      if (!solids.length && !plate) return;
+      if (!(await arIsOpenNow())) await openAR();
+      const view = $('#cadx-view');
+      if (view) { try { view.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e) {} }
     });
   });
+}
+
+async function arIsOpenNow() {
+  try { const ar = await import('./ar.js?v=' + (window.__BUILD || '0')); return ar.arIsOpen(); } catch (e) { return false; }
 }
 
 /* ---------- the conversation ---------- */
@@ -450,6 +461,30 @@ function paintParams(from) {
   if (arBtn) arBtn.disabled = false;
 }
 
+/* The rows stay where they are while a hand is on them: only the numbers move.
+   Rebuilding this markup under a drag replaces the slider mid-gesture and the
+   drag dies after one step, which is exactly what a mouse drag was doing. */
+function rowName(i) {
+  const s = solids[i];
+  if (!s) return '';
+  const base = solidName(s.shape);
+  const many = solids.length > 1;
+  const tag = !many ? '' : (solids.length === 2 ? M(i === 0 ? 'Base' : 'Top', i === 0 ? 'القاعدة' : 'اللي فوق') : '#' + (i + 1));
+  return tag ? tag + ' · ' + base : base;
+}
+
+function syncRow(pvSel, prSel, v, from, label) {
+  if (!params) return;
+  const pv = params.querySelector(pvSel);
+  const pr = params.querySelector(prSel);
+  if (pv && pv !== from) pv.value = v;
+  if (pr) pr.value = Math.min(Number(pr.max) || 300, v);
+  const node = pr || pv;
+  const row = node && node.closest('.prow');
+  const pl = row && row.querySelector('.pl');
+  if (pl && label) pl.textContent = label;
+}
+
 function setParam(k, i, raw, from) {
   if (!Number.isFinite(raw)) return;
   const v = Math.max(1, Math.round(raw));
@@ -461,7 +496,13 @@ function setParam(k, i, raw, from) {
   if ((s.shape === 'cyl' || s.shape === 'pyramid') && k === 'a') s.b = v;
   restack();
   paintModel();
-  paintParams(from);
+  solids.forEach((s2, j) => {
+    ['a', 'b', 'h'].forEach((k2) => {
+      syncRow('input.pv[data-k="' + k2 + '"][data-i="' + j + '"]',
+        'input.pr[data-k="' + k2 + '"][data-i="' + j + '"]',
+        s2[k2], from, rowName(j) + ' · ' + T(ROWS[k2]));
+    });
+  });
   if (status) { status.textContent = T('Edited by hand.') + ' ' + total(); status.classList.add('ok'); }
 }
 
@@ -472,7 +513,12 @@ function setPlate(k, raw, from) {
   if (k === 'n' && !plate.d) plate.d = 5;
   if (k === 'd' && !plate.n) plate.n = 4;
   paintFlat();
-  paintParams(from);
+  [['L', 'length'], ['H', 'height'], ['T', 'thickness'], ['d', 'hole Ø'], ['n', 'holes']].forEach((row) => {
+    if (plate[row[0]] === undefined) return;
+    syncRow('input.pv[data-p="' + row[0] + '"]', 'input.pr[data-p="' + row[0] + '"]', plate[row[0]], from, T(row[1]));
+  });
+  // a hole row that did not exist yet (holes set from nothing) needs its markup
+  if (plate.d && !params.querySelector('input.pr[data-p="d"]')) paintParams(from);
   if (status) { status.textContent = T('Edited by hand.') + ' ' + total(); status.classList.add('ok'); }
 }
 
