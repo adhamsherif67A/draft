@@ -613,6 +613,45 @@ function save(blob, name) {
   setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
 }
 
+/* ---------- the same reader, for the try-it on the home screen ---------- */
+
+// The home block builds the part with this exact code path: the local reader
+// first because it answers instantly, the model only when the local one cannot
+// read the sentence. The geometry is solidGeometry, so the small view and the
+// build screen can never show different parts.
+export async function previewPart(text) {
+  const t = String(text || '').trim();
+  if (!t) return null;
+  let part = fromLocal(t);
+  if (!part) { try { part = await fromModel(t); } catch (e) { part = null; } }
+  if (!part) return null;
+  if (part.kind === 'plate') {
+    const p = part.plate;
+    return { geos: [flatGeometry(p)], dims: p.L + ' × ' + p.H + ' × ' + p.T + ' mm' };
+  }
+  const ss = part.solids.map((x) => ({ ...x }));
+  return { geos: ss.map((x) => solidGeometry(x)), dims: dimsOf(ss) };
+}
+
+function dimsOf(ss) {
+  if (!ss.length) return '';
+  const minX = Math.min(...ss.map((s) => s.x));
+  const maxX = Math.max(...ss.map((s) => s.x + s.a));
+  const maxY = Math.max(...ss.map((s) => s.y + s.b));
+  const top = Math.max(...ss.map((s) => s.z + s.h));
+  return Math.round(maxX - minX) + ' × ' + Math.round(maxY) + ' × ' + Math.round(top) + ' mm';
+}
+
+// One button on the home screen: the same part, in the build screen, with the
+// desk view already open.
+export async function openBuildWith(text, opts) {
+  initCad();
+  openSheet(true);
+  if (input) input.value = text || '';
+  await build(text);
+  if (opts && opts.ar && (solids.length || plate)) await openAR();
+}
+
 /* ---------- the part, in AR ---------- */
 
 async function openAR() {

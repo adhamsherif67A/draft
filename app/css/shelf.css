@@ -365,3 +365,30 @@ html[data-theme="dark"] .lit{background:rgba(255,122,61,.22)}
   .demo{margin:14px 0 0}
   .demo .btn{width:100%}
 }
+
+/* ---------- the try-it, at the top of the home screen ---------- */
+.try{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,0.85fr);gap:18px;
+  margin:18px 0 0;padding:16px;border:1px solid var(--rule-soft);border-radius:var(--radius);
+  background:var(--paper)}
+.try-l{display:flex;flex-direction:column;gap:10px;min-width:0}
+.try-k{font-size:9px;letter-spacing:.18em;text-transform:uppercase;color:var(--accent)}
+.try-row{display:flex;gap:8px}
+.try-row input{flex:1;min-width:0;font:inherit;font-size:15px;background:var(--bg);color:var(--ink);
+  border:1px solid var(--rule-soft);border-radius:var(--radius);padding:10px 12px}
+.try-row input:focus{outline:none;border-color:var(--accent)}
+.try-chips{display:flex;flex-wrap:wrap;gap:8px}
+.try-chip{font:inherit;font-size:11px;color:var(--muted);background:none;border:1px solid var(--rule-soft);
+  border-radius:20px;padding:5px 11px;cursor:pointer;transition:border-color .25s var(--ease),color .25s var(--ease)}
+.try-chip:hover{border-color:var(--accent);color:var(--accent)}
+.try-note{margin:0;font-size:12px;line-height:1.5;color:var(--muted);max-width:46ch}
+.try-foot{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:auto}
+.try-dim{font-size:11px;color:var(--faint);font-variant-numeric:tabular-nums}
+.try-v{position:relative;min-height:210px;border-radius:var(--radius);background:var(--bg);overflow:hidden}
+.try-v canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.try.no-gl .try-v::after{content:"This browser will not draw the 3D view.";position:absolute;inset:0;
+  display:flex;align-items:center;justify-content:center;font-size:12px;color:var(--faint);padding:12px;text-align:center}
+@media (max-width:760px){
+  .try{grid-template-columns:1fr;gap:12px;padding:14px}
+  .try-v{min-height:170px;order:-1}
+  .try-foot .btn{width:100%}
+}

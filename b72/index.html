@@ -45,7 +45,7 @@
      build what it is, and reloads once when it is not this one. Offline it does
      nothing at all, so the app still works with the connection cut. */
   (function () {
-    var BUILD = '107';
+    var BUILD = '108';
     window.__BUILD = BUILD;
     var SEEN = 'draft.reloadedFor';
     function check() {
@@ -64,10 +64,10 @@
     window.addEventListener('focus', check);
   })();
 </script>
-<link rel="stylesheet" href="css/draft.css?v=107">
-<link rel="stylesheet" href="css/ask.css?v=107">
-<link rel="stylesheet" href="css/shelf.css?v=107">
-<link rel="stylesheet" href="css/look-b.css?v=107">
+<link rel="stylesheet" href="css/draft.css?v=108">
+<link rel="stylesheet" href="css/ask.css?v=108">
+<link rel="stylesheet" href="css/shelf.css?v=108">
+<link rel="stylesheet" href="css/look-b.css?v=108">
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
 <link rel="icon" type="image/png" sizes="32x32" href="assets/datum-favicon-32.png">
 <link rel="icon" type="image/png" sizes="48x48" href="assets/datum-favicon-48.png">
@@ -87,7 +87,7 @@
     <div class="wrap">
       <header class="dtop dtop-slim">
         <button class="brand" data-go="home" type="button" aria-label="Datum">
-          <img class="lockup-h" data-hlockup src="assets/header-lockup.svg?v=107" alt="Datum" width="91" height="26" draggable="false">
+          <img class="lockup-h" data-hlockup src="assets/header-lockup.svg?v=108" alt="Datum" width="91" height="26" draggable="false">
         </button>
         <div class="dtop-r">
           <span class="net" id="net"></span>
@@ -96,6 +96,44 @@
           <button class="theme" data-theme-btn aria-label="Switch between light and dark"><i></i><span>Light</span></button>
         </div>
       </header>
+      <section class="try" id="tryit">
+        <div class="try-l">
+          <span class="try-k" id="try-k">Try it now · it builds on this device</span>
+          <div class="try-row">
+            <input id="try-in" type="text" spellcheck="false" autocomplete="off" placeholder="a plate 80 by 40 by 6 with four holes">
+            <button class="btn btn-primary" id="try-build" type="button">Build</button>
+          </div>
+          <div class="try-chips" id="try-chips"></div>
+          <p class="try-note" id="try-note">Type a sentence and the part appears as you type: no upload, no account, the same reader the build screen uses.</p>
+          <div class="try-foot">
+            <span class="try-dim" id="try-dim"></span>
+            <button class="btn line" id="try-open" type="button">Take it to the build screen, with AR</button>
+          </div>
+        </div>
+        <div class="try-v"><canvas id="try-gl"></canvas></div>
+      </section>
+      <script type="module">
+        (function () {
+          var root = document.getElementById('tryit');
+          if (!root) return;
+          var mod = null, asked = false;
+          function load() {
+            if (asked) return mod;
+            asked = true;
+            mod = import('./js/tryit.js?v=' + (window.__BUILD || '0')).then(function (m) { m.initTry(); }).catch(function (e) { console.warn('try-it', e); });
+            return mod;
+          }
+          root.addEventListener('pointerdown', load, { once: true });
+          root.addEventListener('focusin', load, { once: true });
+          var go = function () { setTimeout(load, 300); };
+          if ('IntersectionObserver' in window) {
+            var io = new IntersectionObserver(function (es) {
+              for (var i = 0; i < es.length; i++) if (es[i].isIntersecting) { io.disconnect(); go(); return; }
+            }, { rootMargin: '240px' });
+            io.observe(root);
+          } else { setTimeout(load, 1200); }
+        })();
+      </script>
       <div class="demo" id="demo-strip">
         <button class="btn btn-primary" id="play-demo" type="button"><span>شغّل الديمو</span> <span>&middot; 40 ثانية</span></button>
       </div>
@@ -666,6 +704,6 @@
   </div>
 </div>
 
-<script type="module" src="js/app.js?v=107"></script>
+<script type="module" src="js/app.js?v=108"></script>
 </body>
 </html>
