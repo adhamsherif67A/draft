@@ -624,7 +624,7 @@ function save(blob, name) {
 // first because it answers instantly, the model only when the local one cannot
 // read the sentence. The geometry is solidGeometry, so the small view and the
 // build screen can never show different parts.
-export async function previewPart(text) {
+export async function previewPart(text, opts) {
   const t = String(text || '').trim();
   if (!t) return null;
   let part = fromLocal(t);
@@ -635,7 +635,20 @@ export async function previewPart(text) {
     return { geos: [flatGeometry(p)], dims: p.L + ' × ' + p.H + ' × ' + p.T + ' mm' };
   }
   const ss = part.solids.map((x) => ({ ...x }));
-  return { geos: ss.map((x) => solidGeometry(x)), dims: dimsOf(ss) };
+  const geos = ss.map((x) => solidGeometry(x));
+  if (opts && opts.logo && ss.length) geos.push(decalFor(ss[0], opts.logo));
+  return { geos, dims: dimsOf(ss) };
+}
+
+// the artwork disc, built for any solid — the same one the build screen puts
+// on the coin, so the small view and the sheet show the same object
+function decalFor(s, url) {
+  const r = Math.min(s.a, s.b) * 0.40;
+  const g = new THREE.CircleGeometry(r, 72);
+  g.rotateX(-Math.PI / 2);
+  g.translate(s.x + s.a / 2, s.z + s.h + 0.25, s.y + s.b / 2);
+  g.userData.decal = url;
+  return g;
 }
 
 function dimsOf(ss) {
@@ -654,6 +667,7 @@ export async function openBuildWith(text, opts) {
   openSheet(true);
   if (input) input.value = text || '';
   await build(text);
+  if (opts && opts.logo) await applyLogo(opts.logo);
   if (opts && opts.ar && (solids.length || plate)) await openAR();
 }
 

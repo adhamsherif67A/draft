@@ -9,17 +9,20 @@ import { previewPart, openBuildWith } from './cad.js';
 import { getLang } from './i18n.js';
 
 const CHIPS = [
+  { en: 'the AAST logo, on a coin', ar: 'شعار الأكاديمية على عملة', say: 'a cylinder 60 by 6', logo: 'assets/aastmt-logo.jpg' },
   { en: 'a plate with four holes', ar: 'بلتة بأربع خروم', say: 'a plate 80 by 40 by 6 with four 5 mm holes in the corners' },
   { en: 'a stepped block', ar: 'بلوك بدرج', say: 'a cube 50 and a triangular prism 50 by 50 by 40 on top' },
   { en: 'a lamp', ar: 'لمبة', say: 'a cylinder 90 by 8 and a cylinder 24 by 130 on top and a pyramid 130 by 60 on top' }
 ];
 
 const DEFAULT = CHIPS[0].say;
+const DEFAULT_LOGO = CHIPS[0].logo;
 
 let root = null, canvas = null, renderer = null, scene = null, camera = null, group = null;
 let meshes = [];
 let timer = 0;
 let current = '';
+let currentLogo = '';
 let ready = false;
 
 const L = (en, ar) => (getLang() === 'ar' ? ar : en);
@@ -52,7 +55,7 @@ export function initTry() {
         b.type = 'button';
         b.className = 'try-chip';
         b.textContent = L(c.en, c.ar);
-        b.addEventListener('click', () => { input.value = c.say; build(c.say); });
+        b.addEventListener('click', () => { input.value = c.say; build(c.say, c.logo); });
         chips.appendChild(b);
       });
     }
@@ -94,10 +97,10 @@ export function initTry() {
   if (buildBtn) buildBtn.addEventListener('click', run);
   if (openBtn) openBtn.addEventListener('click', () => {
     const text = (input.value || '').trim() || current || DEFAULT;
-    openBuildWith(text, { ar: true });
+    openBuildWith(text, { ar: true, logo: currentLogo });
   });
 
-  build(DEFAULT);
+  build(DEFAULT, DEFAULT_LOGO);
 }
 
 function resize() {
@@ -111,16 +114,17 @@ function resize() {
   draw();
 }
 
-async function build(text) {
+async function build(text, logo) {
   if (!ready || !group) return;
   let got = null;
-  try { got = await previewPart(text); } catch (e) { got = null; }
+  try { got = await previewPart(text, { logo }); } catch (e) { got = null; }
   const dim = root.querySelector('#try-dim');
   if (!got) {
     if (dim) dim.textContent = L('Cannot read that as a part yet.', 'مش قادر أقراها كقطعة لسه.');
     return;
   }
   current = text;
+  currentLogo = logo || '';
   meshes.forEach((m) => { group.remove(m); try { m.geometry.dispose(); } catch (e) {} });
   meshes = [];
   const dark = document.documentElement.getAttribute('data-theme') === 'dark';
@@ -130,6 +134,18 @@ async function build(text) {
   });
   const em = new THREE.LineBasicMaterial({ color: dark ? 0xEDE6DA : 0x1B2A41, transparent: true, opacity: 0.6 });
   got.geos.forEach((geo) => {
+    if (geo.userData && geo.userData.decal) {
+      const mm = new THREE.MeshBasicMaterial({ transparent: true });
+      // the artwork arrives after the first render: draw again when it lands,
+      // or the coin sits there with a blank face
+      const t = new THREE.TextureLoader().load(geo.userData.decal, () => { mm.needsUpdate = true; draw(); });
+      if ('colorSpace' in t) t.colorSpace = THREE.SRGBColorSpace;
+      t.anisotropy = 4;
+      mm.map = t;
+      const dm = new THREE.Mesh(geo, mm);
+      group.add(dm); meshes.push(dm);
+      return;
+    }
     const m = new THREE.Mesh(geo, mat);
     group.add(m); meshes.push(m);
     const e = new THREE.LineSegments(new THREE.EdgesGeometry(geo, 24), em);
