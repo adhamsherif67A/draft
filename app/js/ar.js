@@ -454,7 +454,7 @@ function buildUI(opts) {
   q('.ar-x').textContent = T('Back to 3D');
   ui.shot.textContent = T('Take a photo of the desk');
   ui.shot.style.display = 'none';
-  ui.dims.textContent = T('Real size') + ' · ' + (opts.dims || '');
+  ui.dims.textContent = T('Real size') + ' · ' + '\u2066' + (opts.dims || '') + '\u2069';
   q('.ar-x').addEventListener('click', () => closeAR());
   return ui;
 }

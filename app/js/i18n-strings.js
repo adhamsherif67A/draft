@@ -324,7 +324,7 @@ export const PAIRS = [
   ['الطول مش معروف', 'length unknown'],
   /* ---- the part on a real desk ---- */
   ['على المكتب', 'On the desk'],
-  ['رجوع للـ 3D', 'Back to 3D'],
+  ['رجوع', 'Back to 3D'],
   ['وجّه الموبايل على المكتب واضغط عشان تحط القطعة.', 'Point the phone at the desk, then tap to place the part.'],
   ['اتحطت. اضغط في حتة تانية عشان تحركها.', 'Placed. Tap somewhere else to move it.'],
   ['اتحطت. اسحب عشان تحركها، ولف عشان تشوفها من ناحية تانية.', 'Placed. Drag to move it, and turn to look around it.'],
@@ -342,11 +342,11 @@ export const PAIRS = [
   ['المقاس الحقيقي', 'Real size'],
   ['ابنِ قطعة الأول.', 'Build a part first.'],
   /* ---- the iPhone route ---- */
-  ['AR حقيقي، AR Quick Look.', 'Real AR, AR Quick Look.'],
+  ['واقع معزز حقيقي من آبل', 'Real AR, AR Quick Look.'],
   ['اضغط على القطعة عشان تقف على مكتبك.', 'Tap the part to stand it on your desk.'],
-  ['AR من آبل نفسها، بيتتبع بالموبايل. المقاس مقاس القطعة.', "Apple's own AR, tracked by the phone. The size is the part's own."],
+  ['واقع معزز من آبل نفسها، بيتتبع بالموبايل. المقاس مقاس القطعة.', "Apple's own AR, tracked by the phone. The size is the part's own."],
   ['ما قدرناش نعمل ملف الـ AR هنا.', 'The AR file could not be made here.'],
   ['شوفها على مكتبك', 'See it on your desk'],
-  ['احفظ ملف الـ AR', 'Save the AR file'],
-  ['بيفتح الـ AR… لو ما حصلش حاجة، استخدم لينك الملف تحت.', 'Opening AR… if nothing happens, use the file link below.'],
+  ['نزّل ملف الواقع المعزز', 'Save the AR file'],
+  ['بيفتح الواقع المعزز… لو ما حصلش حاجة، استخدم لينك الملف تحت.', 'Opening AR… if nothing happens, use the file link below.'],
 ];
