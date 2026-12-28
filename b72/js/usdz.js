@@ -164,10 +164,10 @@ export function usdaForMeshes(meshes, opts = {}) {
     tris.push(n);
   });
 
-  const extent = [
-    '(', f6(minX / 1000 + ox), ',', f6(0), ',', f6(minZ / 1000 + oz), ')',
-    '(', f6(maxX / 1000 + ox), ',', f6((maxY - minY) / 1000), ',', f6(maxZ / 1000 + oz), ')'
-  ].join(' ');
+  // two corners of the box, as two float3 tuples: USD wants the comma between them
+  const c0 = '(' + f6(minX / 1000 + ox) + ', ' + f6(0) + ', ' + f6(minZ / 1000 + oz) + ')';
+  const c1 = '(' + f6(maxX / 1000 + ox) + ', ' + f6((maxY - minY) / 1000) + ', ' + f6(maxZ / 1000 + oz) + ')';
+  const extent = c0 + ', ' + c1;
 
   const text = `#usda 1.0
 (
@@ -183,6 +183,8 @@ def Xform "Part" (
     def Mesh "part"
     {
         uniform bool doubleSided = 1
+        uniform token subdivisionScheme = "none"
+        uniform token orientation = "rightHanded"
         float3[] extent = [${extent}]
         int[] faceVertexCounts = [${counts.join(', ')}]
         int[] faceVertexIndices = [${idx.join(', ')}]
