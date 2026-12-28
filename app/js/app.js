@@ -1700,11 +1700,93 @@ function bestLine(lines, text) {
 const GKEY = 'draft.gchat';
 const gchat = { history: [], busy: false };
 
+/* ---------- threads: one log per chat, all of them kept ----------
+   A chat is a list of messages with a name taken from its first question. The
+   panel shows the open one and lists the rest, one click away. Nothing here
+   decides whether a chat knows about the open lecture: that stays the app's
+   single behaviour until he settles it. */
+const THREADS_KEY = 'draft.threads';
+const THREAD_CUR = 'draft.thread';
+
+function threadsSave(list) {
+  try { localStorage.setItem(THREADS_KEY, JSON.stringify(list.slice(-60))); } catch (e) {}
+}
+function threadTitle(msgs) {
+  const first = (msgs || []).find(m => m.role === 'me' && (m.text || '').trim());
+  const t = first ? String(first.text).trim().replace(/\s+/g, ' ') : '';
+  if (!t) return 'محادثة جديدة';
+  return t.length > 34 ? t.slice(0, 34) + '…' : t;
+}
+function threadsAll() {
+  let list = [];
+  try { list = JSON.parse(localStorage.getItem(THREADS_KEY) || '[]'); } catch (e) { list = []; }
+  if (!Array.isArray(list)) list = [];
+  if (!list.length) {
+    // The log the app kept before threads existed becomes the first chat.
+    let old = [];
+    try { old = JSON.parse(localStorage.getItem(GKEY) || '[]'); } catch (e) { old = []; }
+    if (Array.isArray(old) && old.length) {
+      list = [{ id: 't-' + Date.now().toString(36), title: threadTitle(old), at: new Date().toISOString(), msgs: old }];
+      threadsSave(list);
+      try { localStorage.removeItem(GKEY); } catch (e) {}
+    }
+  }
+  return list;
+}
+function threadCur() {
+  let id = '';
+  try { id = localStorage.getItem(THREAD_CUR) || ''; } catch (e) {}
+  const list = threadsAll();
+  if (id && list.some(t => t.id === id)) return id;
+  return list.length ? list[0].id : '';
+}
+function threadSet(id) { try { localStorage.setItem(THREAD_CUR, id); } catch (e) {} }
+function threadNew() {
+  const list = threadsAll();
+  const t = { id: 't-' + Date.now().toString(36), title: 'محادثة جديدة', at: new Date().toISOString(), msgs: [] };
+  list.unshift(t);
+  threadsSave(list);
+  threadSet(t.id);
+  paintThreads();
+  paintGChat();
+  const box = $('#gask-input');
+  if (box) box.focus();
+}
+function paintThreads() {
+  const box = $('#thread-list');
+  if (!box) return;
+  const list = threadsAll();
+  const cur = threadCur();
+  box.innerHTML = list.map(t => {
+    const when = t.at ? new Date(t.at) : null;
+    const stamp = when && !isNaN(when) ? when.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : '';
+    return '<button type="button" class="thread-chip' + (t.id === cur ? ' on' : '') + '" data-thread="' + escapeHtml(t.id) + '">' +
+      '<span class="tt" dir="auto">' + escapeHtml(t.title || 'محادثة جديدة') + '</span>' +
+      '<span class="tm">' + escapeHtml(stamp) + '</span></button>';
+  }).join('');
+  box.querySelectorAll('[data-thread]').forEach(b => b.addEventListener('click', () => {
+    threadSet(b.dataset.thread);
+    paintThreads();
+    paintGChat();
+  }));
+}
 function gchatStored() {
-  try { const v = JSON.parse(localStorage.getItem(GKEY) || '[]'); return Array.isArray(v) ? v : []; } catch (e) { return []; }
+  const t = threadsAll().find(x => x.id === threadCur());
+  return t && Array.isArray(t.msgs) ? t.msgs : [];
 }
 function gchatSave(list) {
-  try { localStorage.setItem(GKEY, JSON.stringify(list.slice(-40))); } catch (e) {}
+  const all = threadsAll();
+  let id = threadCur();
+  let t = all.find(x => x.id === id);
+  if (!t) {
+    t = { id: 't-' + Date.now().toString(36), title: 'محادثة جديدة', at: new Date().toISOString(), msgs: [] };
+    all.unshift(t);
+    threadSet(t.id);
+  }
+  t.msgs = list.slice(-40);
+  t.at = new Date().toISOString();
+  if (!t.title || t.title === 'محادثة جديدة') t.title = threadTitle(t.msgs);
+  threadsSave(all);
 }
 function gchatBubble(role, text, files) {
   const log = $('#gchat-log');
@@ -1744,6 +1826,9 @@ function paintGChat() {
   const stored = gchatStored();
   gchat.history = stored.map(m => ({ role: m.role === 'me' ? 'user' : 'model', parts: [{ text: m.text }] }));
   stored.forEach(m => gchatBubble(m.role, m.text, m.files));
+  paintThreads();
+  // A chat opens at its newest message, not at its beginning.
+  log.scrollTop = log.scrollHeight;
   const empty = $('#gchat-empty');
   if (empty) empty.style.display = stored.length ? 'none' : '';
   const n = $('#gchat-keynote');
@@ -1839,6 +1924,9 @@ function proxyError(r) {
   e.detail = (r && r.message) || '';
   return e;
 }
+
+const newChatBtn = $('#thread-new');
+if (newChatBtn) newChatBtn.addEventListener('click', () => threadNew());
 
 const gform = $('#gask-form');
 const gFiles = [];

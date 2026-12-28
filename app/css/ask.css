@@ -299,3 +299,14 @@ html[data-theme="dark"] #page-ask .srcline .chip{border-color:rgba(232,234,230,.
 html[data-theme="dark"] #page-ask .ask-form input{background:rgba(255,255,255,.05);border-color:rgba(232,234,230,.16);color:var(--ink)}
 html[data-theme="dark"] #page-ask .ask-form input::placeholder{color:rgba(232,234,230,.42)}
 html[data-theme="dark"] #page-ask .ask-form button{background:var(--accent);color:#0B0B0C}
+
+/* ---------- the chat's own list of chats ---------- */
+.threadbar{display:flex;align-items:center;gap:10px;overflow-x:auto;padding:0 0 12px;scrollbar-width:none}
+.threadbar::-webkit-scrollbar{display:none}
+.threadbar .btn{flex:0 0 auto}
+.thread-list{display:flex;gap:6px;align-items:center;min-width:0}
+.thread-chip{display:flex;flex-direction:column;align-items:flex-start;gap:2px;border:1px solid var(--rule);background:none;border-radius:9px;padding:6px 10px;cursor:pointer;max-width:220px;text-align:start}
+.thread-chip:hover{border-color:var(--muted)}
+.thread-chip.on{border-color:var(--accent);background:rgba(216,90,24,.06)}
+.thread-chip .tt{font-size:12px;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:200px}
+.thread-chip .tm{font-size:10px;color:var(--muted);letter-spacing:.06em}

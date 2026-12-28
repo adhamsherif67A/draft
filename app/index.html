@@ -30,7 +30,7 @@
      build what it is, and reloads once when it is not this one. Offline it does
      nothing at all, so the app still works with the connection cut. */
   (function () {
-    var BUILD = '64';
+    var BUILD = '65';
     window.__BUILD = BUILD;
     var SEEN = 'draft.reloadedFor';
     function check() {
@@ -49,9 +49,9 @@
     window.addEventListener('focus', check);
   })();
 </script>
-<link rel="stylesheet" href="css/draft.css?v=64">
-<link rel="stylesheet" href="css/ask.css?v=64">
-<link rel="stylesheet" href="css/shelf.css?v=64">
+<link rel="stylesheet" href="css/draft.css?v=65">
+<link rel="stylesheet" href="css/ask.css?v=65">
+<link rel="stylesheet" href="css/shelf.css?v=65">
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
 <link rel="icon" type="image/png" sizes="32x32" href="assets/datum-favicon-32.png">
 <link rel="icon" type="image/png" sizes="48x48" href="assets/datum-favicon-48.png">
@@ -422,6 +422,10 @@
         <h2>أي حاجة، برّه المحاضرة</h2>
         <p class="glede">شات عادي مع الموديل في أي موضوع. مفيش سطور من المحاضرة هنا، ومفيش مصدر ولا وقت تحت الرد. أسئلة المحاضرة مكانها تاب Ask جوه الدفتر.</p>
       </div>
+      <div class="threadbar">
+        <button class="btn btn-sm btn-primary" id="thread-new" type="button">+ New chat</button>
+        <div class="thread-list" id="thread-list"></div>
+      </div>
       <div class="chat-log" id="gchat-log"></div>
       <div class="gchat-empty" id="gchat-empty">
         <div class="ask-hint">مش عارف تبدأ منين؟</div>
@@ -598,6 +602,6 @@
   </div>
 </div>
 
-<script type="module" src="js/app.js?v=64"></script>
+<script type="module" src="js/app.js?v=65"></script>
 </body>
 </html>
