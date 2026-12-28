@@ -342,7 +342,7 @@ async function startLive() {
   ui.video.style.display = 'block';
   ui.photo.style.display = 'none';
   try { await ui.video.play(); } catch (e) {}
-  ui.mode.textContent = T('Over the camera feed.');
+  ui.mode.textContent = T('Camera preview, not AR.');
   ui.hint.textContent = T('Tilt the phone down at the desk and tap to place the part.');
   ui.note.textContent = T("Uses the phone's tilt, not its position: it holds as you turn, and drifts if you walk or turn far.");
   await askTilt();
@@ -384,7 +384,7 @@ function startPhoto() {
   ui.video.style.display = 'none';
   ui.photo.style.display = 'block';
   ui.shot.style.display = 'block';
-  ui.mode.textContent = T('On a photo of the desk.');
+  ui.mode.textContent = T('A photo of the desk, not AR.');
   ui.hint.textContent = T('Take a photo of the desk, then tap where the part should stand.');
   ui.note.textContent = T("Placed on your photo. The size is the part's own; the distance and angle are a guess.");
   camera.rotation.set(-0.8, 0, 0, 'YXZ');

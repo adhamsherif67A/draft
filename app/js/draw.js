@@ -46,7 +46,15 @@ export function initDraw() {
     const part = partForAR();
     if (!part) { toast(T('Build a part first.')); return; }
     arBtn.classList.add('on');
-    ar.openAR({ host: $('#model-stage'), geos: part.geos, dims: part.dims, onClose: () => arBtn.classList.remove('on') });
+    // the panel's own canvas stops showing while AR has the panel: one part, one picture
+    const gl = $('#gl');
+    if (gl) gl.style.visibility = 'hidden';
+    ar.openAR({
+      host: $('#model-stage'),
+      geos: part.geos,
+      dims: part.dims,
+      onClose: () => { arBtn.classList.remove('on'); if (gl) gl.style.visibility = ''; }
+    });
   });
   // a drawing keeps its prompts: open the screen and the stack comes back with it
   sanitizeStack();

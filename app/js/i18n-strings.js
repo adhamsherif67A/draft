@@ -347,6 +347,9 @@ export const PAIRS = [
   ['غيّر رقم، والرسمة والموديل يتبعوه. ما بيسألش تاني.', 'Change a number and the drawing and the model follow. Nothing is asked again.'],
   ['اتعدلت بالإيد. الرسمة والموديل بيتبعوا الأرقام دي.', 'Edited by hand. The drawing and the model follow these numbers.'],
   ['العرض', 'width'],
+  /* ---- honest labels for the fallback routes ---- */
+  ['معاينة كاميرا، مش AR.', 'Camera preview, not AR.'],
+  ['صورة للمكتب، مش AR.', 'A photo of the desk, not AR.'],
   /* ---- the build door ---- */
   ['القاعدة', 'Base'],
   ['اللي فوق', 'Top'],

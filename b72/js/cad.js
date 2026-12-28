@@ -17,6 +17,7 @@ import { askProxy } from './proxy.js';
 let built = false;
 let renderer, scene, camera, controls, group;
 let meshes = [];
+let paused = false;
 let solids = [];
 let plate = null;
 let log = null, input = null, status = null, params = null, arBtn = null;
@@ -370,6 +371,7 @@ function resize() {
 
 function loop() {
   requestAnimationFrame(loop);
+  if (paused) return;
   if (controls) controls.update();
   if (renderer && scene && camera) renderer.render(scene, camera);
 }
@@ -526,11 +528,19 @@ async function openAR() {
   if (!solids.length && !plate) return;
   const ar = await import('./ar.js?v=' + (window.__BUILD || '0'));
   if (ar.arIsOpen()) { ar.closeAR(); return; }
+  // one part, one picture: the viewer stops drawing while AR has the panel, or
+  // two copies of the same part end up on top of each other
+  paused = true;
+  const canvas = $('#cadx-gl');
+  if (canvas) canvas.style.visibility = 'hidden';
   const geos = plate ? [flatGeometry(plate)] : solids.map((s) => solidGeometry({ ...s }));
   ar.openAR({
     host: $('#cadx-view'),
     geos,
     dims: total(),
-    onClose: () => {}
+    onClose: () => {
+      paused = false;
+      if (canvas) canvas.style.visibility = '';
+    }
   });
 }
