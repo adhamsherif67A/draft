@@ -352,13 +352,14 @@ html[data-theme="dark"] .lit{background:rgba(255,122,61,.22)}
 @media (max-width:640px){
   /* Two clean rows on a phone: the name and the two pills, then the facts.
      Nothing wraps into a tall column, and nothing overflows off the edge. */
-  .dtop{display:grid;grid-template-columns:1fr auto auto;row-gap:10px;column-gap:8px;
+  .dtop{display:grid;grid-template-columns:1fr auto auto auto;row-gap:10px;column-gap:8px;
     padding:14px 0 0;justify-content:stretch}
   .dtop-slim .brand{grid-area:1/1;justify-self:start}
   .dtop-r{display:contents}
   .dtop-r #net{grid-area:2/1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
     min-width:0;font-size:9px;letter-spacing:.1em}
-  .dtop-r #term-label{grid-area:2/2/2/4;justify-self:end;white-space:nowrap;font-size:11px}
+  .dtop-r #term-label{grid-area:2/2/2/5;justify-self:end;white-space:nowrap;font-size:11px}
+  .dtop-r .lang-tgl{grid-area:1/4;justify-self:end;padding:5px 9px;font-size:11px}
   .dtop-r .theme.plain{grid-area:1/2;justify-self:end;padding:5px 11px;font-size:11px}
   .dtop-r .theme[data-theme-btn]{grid-area:1/3;justify-self:end;padding:5px 10px 5px 8px;font-size:11px}
   .demo{margin:14px 0 0}
