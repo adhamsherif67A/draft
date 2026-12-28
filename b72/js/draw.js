@@ -25,6 +25,8 @@ export function initDraw() {
   if (go) go.addEventListener('click', runDescribe);
   const desc = $('#cad-desc');
   if (desc) desc.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); runDescribe(); } });
+  const clr = $('#draw-clear');
+  if (clr) clr.addEventListener('click', clearDrawing);
   // a drawing keeps its prompts: open the screen and the stack comes back with it
   paintStack();
   if (drawStack.prompts.length) { try { replayStack(''); } catch (e) { console.warn('stack replay', e); } }
@@ -692,6 +694,29 @@ function nudge(el) {
   void el.offsetWidth;   // restart the animation if it is already running
   el.classList.add('shake');
   setTimeout(() => el.classList.remove('shake'), 420);
+}
+
+/* One control that empties the drawing and its prompts, so the next part starts
+   on a clean sheet. The x on a prompt line does the same thing one line at a
+   time; this is the one someone can find at a stand. */
+export function clearDrawing() {
+  drawStack.prompts = [];
+  saveStack();
+  paintStack();
+  solidStack = null; spec = null; profile = null; vectorHoles = null; shapeOverride = null; refused = '';
+  clearPlan();
+  const img = $('#draw-img');
+  if (img) img.style.display = '';
+  try { buildSolids([]); } catch (e) { console.warn('clear model', e); }
+  const cap = $('#cap-dims');
+  if (cap) cap.textContent = '';
+  const d = $('#cad-desc');
+  if (d) d.value = '';
+  const st = $('#cad-status');
+  if (st) {
+    st.textContent = T('Clean sheet. Type a part and press Build it.');
+    st.classList.remove('ok');
+  }
 }
 
 async function runDescribe() {

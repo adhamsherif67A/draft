@@ -74,6 +74,9 @@ $$('#theme-tgl, [data-theme-btn]').forEach(b => b.addEventListener('click', () =
 }));
 
 /* ---------- routing ---------- */
+/* The ask screen hands a solid sentence to the drawing tool, so one builder
+   makes every solid the app can draw. */
+window.__show = (id) => show(id);
 let drawReady = false;
 let drawaiReady = false;
 function show(id) {

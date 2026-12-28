@@ -13,6 +13,7 @@
 // so and there is no 3D button to press.
 
 import { askProxy } from './proxy.js';
+import { parseSolids } from './solids.js';
 import { traceProfile } from './outline.js';
 
 const SYSTEM = [
@@ -318,6 +319,27 @@ async function ask() {
   const input = document.querySelector('#ai-input');
   const q = (input && input.value || '').trim();
   if (!q) { note('اكتب الأول عايز ترسم إيه.', 'bad'); return; }
+  // A solid or a stack of solids is read on this laptop by the same builder the
+  // drawing tool uses. That builder lives on the drawing screen, so the sentence
+  // is handed over and built there rather than refused as "not a flat part".
+  const asSolid = parseSolids(q);
+  if (asSolid && asSolid.solids) {
+    const desc = document.getElementById('cad-desc');
+    if (desc && window.__show) {
+      desc.value = q;
+      desc.dispatchEvent(new Event('input', { bubbles: true }));
+      window.__show('draw');
+      let tries = 0;
+      const t = setInterval(() => {
+        const g = document.getElementById('cad-go');
+        const ready = window.__drawTheme && document.getElementById('screen-draw').classList.contains('on');
+        if (g && ready) { clearInterval(t); g.click(); }
+        else if (++tries > 40) clearInterval(t);
+      }, 120);
+      note('Solid parts are built on the drawing screen — opening it with your sentence.', 'ok');
+      return;
+    }
+  }
   const btn = document.querySelector('#ai-form button[type="submit"]');
   const to3d = document.querySelector('#ai-3d');
   if (btn) btn.disabled = true;
