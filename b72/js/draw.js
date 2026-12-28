@@ -32,7 +32,7 @@ export function initDraw() {
   const arBtn = $('#ar-open');
   if (arBtn) arBtn.addEventListener('click', async () => {
     let ar;
-    try { ar = await import('./ar.js'); } catch (e) { toast('The desk view could not load.'); return; }
+    try { ar = await import('./ar.js?v=' + (window.__BUILD || '0')); } catch (e) { toast('The desk view could not load.'); return; }
     if (ar.arIsOpen()) { ar.closeAR(); arBtn.classList.remove('on'); return; }
     const part = partForAR();
     if (!part) { toast(T('Build a part first.')); return; }

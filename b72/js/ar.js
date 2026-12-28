@@ -11,7 +11,6 @@
 // own millimetres, so a 40 mm cube measures 40 mm on the desk.
 import * as THREE from 'three';
 import { T } from './i18n.js';
-import { usdzBlob } from './usdz.js';
 
 const MM = 0.001;
 const FLOOR = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
@@ -232,7 +231,35 @@ function meshesFromGeos(geos) {
   });
 }
 
-function startQuickLook(geos) {
+// The file AR Quick Look opens. three.js's exporter is the default: it is the
+// one that is known to work in Quick Look, and it writes the normals and the
+// package structure Apple expects. Ours stays behind a flag for comparison:
+// add ?usdz=own to the URL.
+async function makeUsdz(geos) {
+  const v = (window.__BUILD || '0');
+  let own = false;
+  try { own = /[?&]usdz=own/.test(location.search) || localStorage.getItem('draft.usdz') === 'own'; } catch (e) {}
+  if (own) {
+    const { usdzBlob } = await import('./usdz.js?v=' + v);
+    return usdzBlob(meshesFromGeos(geos), { name: 'part' });
+  }
+  const { USDZExporter } = await import('../vendor/three-addons/exporters/USDZExporter.js?v=' + v);
+  const g = new THREE.Group();
+  const mat = new THREE.MeshStandardMaterial({ color: 0xEDE8DF, roughness: 0.5, metalness: 0.04 });
+  geos.forEach((geo) => {
+    const gg = geo.clone();
+    gg.computeVertexNormals();
+    g.add(new THREE.Mesh(gg, mat));
+  });
+  g.scale.setScalar(MM);
+  const box = new THREE.Box3().setFromObject(g);
+  g.position.set(-(box.min.x + box.max.x) / 2, -box.min.y, -(box.min.z + box.max.z) / 2);
+  g.updateMatrixWorld(true);
+  const bytes = await new USDZExporter().parseAsync(g, { quickLookCompatible: true });
+  return new Blob([bytes], { type: 'model/vnd.usdz+zip' });
+}
+
+async function startQuickLook(geos) {
   mode = 'quicklook';
   ui.root.classList.add('ar--ql');
   ui.video.style.display = 'none';
@@ -263,7 +290,7 @@ function startQuickLook(geos) {
 
   let url = '';
   try {
-    const blob = usdzBlob(meshesFromGeos(geos), { name: 'part' });
+    const blob = await makeUsdz(geos);
     url = URL.createObjectURL(blob);
     photoUrl = url;   // released when the panel closes
   } catch (e) {
