@@ -1,0 +1,30 @@
+/* Direction B - clean white: no warmth anywhere, strong black type, one sharp accent.
+   The accent is a single vermilion, used only where something can be acted on. */
+html[data-style="clean"]{
+  --bg:#F4F5F6; --ink:#111315; --accent:#D6402A;
+  --paper:#FFFFFF; --paper-2:#FFFFFF;
+  --rule:rgba(17,19,21,.14); --rule-soft:rgba(17,19,21,.07);
+  --muted:rgba(17,19,21,.64); --faint:rgba(17,19,21,.40);
+  --shadow:0 1px 1px rgba(17,19,21,.04), 0 12px 28px -16px rgba(17,19,21,.22);
+  --shadow-lift:0 1px 2px rgba(17,19,21,.06), 0 22px 44px -20px rgba(17,19,21,.28);
+  --radius:2px;
+  --cover-paper:#FFFFFF; --cover-line:rgba(17,19,21,.14);
+}
+html[data-style="clean"] body{background:#F4F5F6;letter-spacing:-.005em}
+html[data-style="clean"] #page-ask{background:#FFFFFF}
+html[data-style="clean"] #page-ask .ask-examples button{background:#FFFFFF;border-color:rgba(17,19,21,.16)}
+html[data-style="clean"] #page-ask .ask-form button{background:#111315;border-color:#111315;color:#fff}
+
+/* the surfaces that used to carry the old palette follow the direction too */
+html[data-style="clean"] .sheet,
+html[data-style="clean"] #obj-draw,
+html[data-style="clean"] .shelf-book,
+html[data-style="clean"] .cover{background:var(--cover-paper)!important;border-color:var(--cover-line)!important}
+html[data-style="clean"] .sheet h2,
+html[data-style="clean"] .sheet .foot span,
+html[data-style="clean"] .shelf-book .bk-title{color:var(--ink)!important}
+html[data-style="clean"] .sheet .foot,
+html[data-style="clean"] .sheet .foot span,
+html[data-style="clean"] .shelf-book .bk-face{border-color:var(--cover-line)!important}
+html[data-style="clean"] .cover .spine,
+html[data-style="clean"] .shelf-book .bk-spine{background:var(--accent)!important}

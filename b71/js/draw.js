@@ -1,0 +1,811 @@
+import * as THREE from 'three';
+import { OrbitControls } from '../vendor/OrbitControls.js';
+import { parseDims, mergeSpecs, describe, toSTL, verifyPart, EXAMPLE } from './geometry.js';
+import { traceProfile, selfIntersects } from './outline.js';
+import { savePart, parts } from './parts.js';
+
+let renderer, scene, camera, controls, group, ground, mesh, edges;
+let typedSpec = null, readSpec = null, shapeOverride = null, unit = 'mm';
+let spec = { ...EXAMPLE, from: { L: 'example', H: 'example', T: 'example', n: 'example', d: 'example' } };
+let ocrWorker = null, lastImage = null, dark = false;
+let profile = null;          // { points:[[x,y]...] in px, width, height, corners }
+let vectorHoles = null;      // cut-outs in the same units as profile.points, when the part came from a figure
+let profileNote = '';        // what the reader did, in plain words
+let refused = '';            // set when the photo cannot be trusted
+let sawPhoto = false;
+let savedL = 0;   // the width of a part reopened from the history
+
+const $ = (s) => document.querySelector(s);
+
+export function initDraw() {
+  const go = $('#cad-go');
+  if (go) go.addEventListener('click', runDescribe);
+  const desc = $('#cad-desc');
+  if (desc) desc.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); runDescribe(); } });
+  const canvas = $('#gl');
+  // A laptop without graphics acceleration cannot make a WebGL context, and the
+  // constructor throws. That must not take the rest of the tool with it: the
+  // photo, the trace, the size and the STL do not need the 3D view.
+  try {
+    renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+    renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  } catch (e) {
+    renderer = null;
+    const stage = $('#model-stage');
+    if (stage) {
+      const off = document.createElement('div');
+      off.className = 'gl-off';
+      off.textContent = 'This browser will not draw the 3D view: it needs graphics acceleration. The drawing, the size and the STL still work.';
+      stage.insertBefore(off, stage.firstChild);
+    }
+    console.warn('webgl unavailable', e);
+  }
+
+  scene = new THREE.Scene();
+  camera = new THREE.PerspectiveCamera(30, 1.6, 0.1, 8000);
+
+  const hemi = new THREE.HemisphereLight(0xffffff, 0x8a8578, 1.15);
+  scene.add(hemi);
+  const key = new THREE.DirectionalLight(0xffffff, 2.1);
+  key.position.set(0.8, 1.5, 0.9);
+  key.castShadow = true;
+  key.shadow.mapSize.set(1024, 1024);
+  key.shadow.camera.left = -400; key.shadow.camera.right = 400;
+  key.shadow.camera.top = 400; key.shadow.camera.bottom = -400;
+  key.shadow.camera.near = 1; key.shadow.camera.far = 3000; key.shadow.bias = -0.0015;
+  key.shadow.radius = 3;
+  scene.add(key);
+  const fill = new THREE.DirectionalLight(0xffffff, 0.5);
+  fill.position.set(-1, 0.6, -0.8);
+  scene.add(fill);
+
+  ground = new THREE.Mesh(new THREE.PlaneGeometry(4000, 4000), new THREE.ShadowMaterial({ opacity: 0.2 }));
+  ground.rotation.x = -Math.PI / 2;
+  ground.receiveShadow = true;
+  scene.add(ground);
+
+  group = new THREE.Group();
+  scene.add(group);
+
+  controls = new OrbitControls(camera, canvas);
+  controls.enableDamping = true;
+  controls.dampingFactor = 0.08;
+  controls.enablePan = false;
+  controls.enableZoom = false;
+  controls.autoRotate = true;
+  controls.autoRotateSpeed = 0.55;
+  controls.minPolarAngle = 0.35;
+  controls.maxPolarAngle = 1.35;
+  canvas.addEventListener('pointerdown', () => { controls.autoRotate = false; });
+  canvas.addEventListener('wheel', (e) => { if (e.ctrlKey) return; controls.autoRotate = false; }, { passive: true });
+
+  const ro = new ResizeObserver(() => resize());
+  ro.observe($('#model-stage'));
+  resize();
+  build();
+
+  // reopening a saved part: its outline and size come back exactly as they were
+  try {
+    const openId = localStorage.getItem('draft.openPart');
+    if (openId) {
+      localStorage.removeItem('draft.openPart');
+      const saved = parts().find(p => p.id === openId);
+      if (saved && saved.profile && saved.profile.length > 2) {
+        profile = { points: saved.profile, width: Math.max(1, Math.max(...saved.profile.map(q => q[0])) - Math.min(...saved.profile.map(q => q[0]))), height: Math.max(1, Math.max(...saved.profile.map(q => q[1])) - Math.min(...saved.profile.map(q => q[1]))), corners: saved.profile.length };
+        savedL = saved.L;
+        profileNote = `Reopened “${saved.name}” — its outline and size are as you saved them.`;
+        recompute();
+      }
+    }
+  } catch (e) { console.warn('reopen', e); }
+
+  // typed line
+  const input = $('#dims-input');
+  input.addEventListener('input', () => {
+    typedSpec = input.value.trim() ? parseDims(input.value, unit) : null;
+    recompute();
+  });
+  input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); input.blur(); } });
+
+  $('#unit-sel').addEventListener('change', (e) => {
+    unit = e.target.value;
+    if (input.value.trim()) typedSpec = parseDims(input.value, unit);
+    recompute();
+  });
+
+  $('#shape-seg').addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    [...$('#shape-seg').children].forEach(x => x.classList.toggle('on', x === b));
+    shapeOverride = b.dataset.shape;
+    profile = null;
+    recompute();
+  });
+
+  $('#file-input').addEventListener('change', (e) => {
+    const f = e.target.files && e.target.files[0];
+    if (f) loadImage(f);
+  });
+
+  const stage = $('#draw-stage');
+  ['dragenter', 'dragover'].forEach(ev => stage.addEventListener(ev, (e) => {
+    e.preventDefault(); $('#dropzone').style.display = 'flex'; $('#dropzone').classList.add('over');
+  }));
+  ['dragleave', 'drop'].forEach(ev => stage.addEventListener(ev, (e) => {
+    e.preventDefault(); $('#dropzone').classList.remove('over');
+    if (ev === 'dragleave' && e.relatedTarget && stage.contains(e.relatedTarget)) return;
+    if (!$('#draw-img').src.endsWith('drawing-example.svg')) $('#dropzone').style.display = 'none';
+  }));
+  stage.addEventListener('drop', (e) => {
+    const f = e.dataTransfer.files && e.dataTransfer.files[0];
+    if (f && f.type.startsWith('image/')) loadImage(f);
+  });
+
+  $('#btn-read').addEventListener('click', () => {
+    if (lastImage) runOCR();
+    else toast('Add a photo first, or type the numbers.');
+  });
+
+  $('#btn-stl').addEventListener('click', download);
+
+  $('#draw-img').addEventListener('click', () => $('#file-input').click());
+  updateCaption();
+}
+
+function resize() {
+  const el = $('#model-stage');
+  if (!el) return;
+  let w = el.clientWidth, h = el.clientHeight;
+  if (w < 8 || h < 8) { const r = el.getBoundingClientRect(); w = Math.round(r.width) || 400; h = Math.round(r.height) || 300; }
+  if (renderer) {
+    renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+    renderer.setSize(w, h, false);
+  }
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+  frame();
+}
+
+function frame() {
+  if (!mesh) return;
+  const box = new THREE.Box3().setFromObject(mesh);
+  const size = box.getSize(new THREE.Vector3());
+  const r = Math.max(size.x, size.y, size.z) * 0.5 || 50;
+  const dist = r / Math.tan((camera.fov * Math.PI / 180) / 2) * 1.62;
+  const dir = new THREE.Vector3(0.62, 0.72, 0.66).normalize();
+  camera.position.copy(dir.multiplyScalar(dist));
+  camera.lookAt(0, 0, 0);
+  controls.target.set(0, 0, 0);
+  controls.update();
+  const gy = box.min.y;
+  ground.position.y = gy - 1.2;
+}
+
+function makeShape(spec) {
+  const { L, H, T, n, d } = spec;
+  const shape = new THREE.Shape();
+  const hx = L / 2, hy = H / 2;
+  if (spec.profile && spec.profile.length > 2) {
+    spec.profile.forEach(([x, y], i) => (i ? shape.lineTo(x, y) : shape.moveTo(x, y)));
+    shape.closePath();
+    // Cut-outs that came with the outline (a plate with holes, a slotted bracket)
+    // are cut through the same extrusion. A photographed profile has none.
+    if (Array.isArray(spec.holes)) {
+      for (const h of spec.holes) {
+        if (!Array.isArray(h) || h.length < 3) continue;
+        const path = new THREE.Path();
+        h.forEach(([x, y], i) => (i ? path.lineTo(x, y) : path.moveTo(x, y)));
+        path.closePath();
+        shape.holes.push(path);
+      }
+    }
+    return shape;
+  }
+  if (spec.shape === 'bracket') {
+    const t = Math.min(T, Math.min(L, H) * 0.6);
+    shape.moveTo(-hx, -hy);
+    shape.lineTo(hx, -hy);
+    shape.lineTo(hx, -hy + t);
+    shape.lineTo(-hx + t, -hy + t);
+    shape.lineTo(-hx + t, hy);
+    shape.lineTo(-hx, hy);
+    shape.closePath();
+  } else {
+    shape.moveTo(-hx, -hy);
+    shape.lineTo(hx, -hy);
+    shape.lineTo(hx, hy);
+    shape.lineTo(-hx, hy);
+    shape.closePath();
+  }
+  if (n > 0 && d > 0) {
+    const rad = Math.min(d / 2, Math.min(L, H) * 0.35);
+    for (let i = 0; i < n; i++) {
+      const path = new THREE.Path();
+      let cx, cy;
+      if (spec.shape === 'bracket') {
+        const t = Math.min(T, Math.min(L, H) * 0.6);
+        cx = -hx + (L * (i + 1)) / (n + 1);
+        cy = -hy + t / 2;
+      } else {
+        cx = -hx + (L * (i + 1)) / (n + 1);
+        cy = 0;
+      }
+      path.absarc(cx, cy, rad, 0, Math.PI * 2, true);
+      shape.holes.push(path);
+    }
+  }
+  return shape;
+}
+
+// Show a part that came from somewhere other than the trace (OpenSCAD code).
+function showGeometry(geo) {
+  if (mesh) { group.remove(mesh); mesh.geometry.dispose(); mesh = null; }
+  if (edges) { group.remove(edges); edges.geometry.dispose(); edges = null; }
+  const mat = new THREE.MeshStandardMaterial({
+    color: dark ? 0x3a3a3e : 0xe9e5dd, roughness: 0.52, metalness: 0.05,
+    polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1
+  });
+  mesh = new THREE.Mesh(geo, mat);
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  group.add(mesh);
+  const em = new THREE.LineBasicMaterial({ color: dark ? 0xEDE6DA : 0x1B2A41, transparent: true, opacity: 0.62 });
+  edges = new THREE.LineSegments(new THREE.EdgesGeometry(geo, 24), em);
+  group.add(edges);
+  frame();
+}
+
+/* A description typed in the box is built here, on this laptop, by the same
+   geometry code the drawing path uses: no model, no download, no network.
+   It reads the shapes this app actually makes — plates, brackets, discs and
+   rings — and refuses the rest out loud instead of guessing. */
+const AR_DIGITS = { '٠': '0', '١': '1', '٢': '2', '٣': '3', '٤': '4', '٥': '5', '٦': '6', '٧': '7', '٨': '8', '٩': '9', '۰': '0', '۱': '1', '۲': '2', '۳': '3', '۴': '4', '۵': '5', '۶': '6', '۷': '7', '۸': '8', '۹': '9' };
+const WORDS = {
+  'أربع': 4, 'اربع': 4, 'أربعة': 4, 'اربعة': 4, 'خمس': 5, 'خمسة': 5, 'ست': 6, 'ستة': 6,
+  'تلات': 3, 'ثلاث': 3, 'تلاتة': 3, 'ثلاثة': 3, 'اتنين': 2, 'اثنين': 2, 'تون': 2, 'واحد': 1,
+  'four': 4, 'five': 5, 'six': 6, 'three': 3, 'two': 2, 'one': 1
+};
+
+function plainText(t) {
+  return String(t || '')
+    .replace(/[\u0660-\u0669\u06F0-\u06F9]/g, (c) => AR_DIGITS[c] || c)
+    .replace(/[\u060C\u061B]/g, ',')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toLowerCase();
+}
+
+function poly(cx, cy, r, n) {
+  const out = [];
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2;
+    out.push([cx + Math.cos(a) * r, cy + Math.sin(a) * r]);
+  }
+  return out;
+}
+
+/* The description in numbers. Everything it cannot read is left out, and the
+   caller refuses when there is not enough to make a real part. */
+export function parseDescription(text) {
+  let t = plainText(text);
+  if (!t) return null;
+  const N = '(\\d+(?:[.,]\\d+)?)';
+  const num = (x) => Number(String(x).replace(',', '.'));
+  const grab = (re) => { const m = t.match(re); return m ? num(m[1]) : null; };
+
+  const isRing = /حلقة|حلقه|رينج|ring|washer/.test(t);
+  const isCircle = isRing || /دايرة|دائرة|قرص|circle|disc|disk/.test(t);
+  const isBracket = /براكيت|bracket|زاوية|angle/.test(t);
+  const shape = isCircle ? 'circle' : (isBracket ? 'bracket' : 'plate');
+
+  // the holes are read first and taken out of the text, so "قطر 5" there is not
+  // mistaken for the part's own diameter
+  const holeRe = new RegExp('(?:خرم|خرمين|خوارم|hole|holes)[^0-9,،]{0,16}?(?:قطر|dia|ø|of)?\\s*' + N);
+  const holeRe2 = new RegExp(N + '\\s*(?:mm|مم)?\\s*(?:قطر\\s*)?(?:خرم|خرمين|خوارم|holes?|dia\\.?(?!meter))');
+  const dHole = grab(holeRe2) != null ? grab(holeRe2) : grab(holeRe);
+  if (dHole != null) { t = t.replace(holeRe, ' ').replace(holeRe2, ' '); }
+
+  const Tbefore = grab(new RegExp('(?:سمك|thickness|thick|\\bt\\b)\\s*[=:]?\\s*' + N));
+  const Tafter = grab(new RegExp(N + '\\s*(?:mm|مم)?\\s*(?:thick|thickness|سمك)'));
+  const T = Tbefore != null ? Tbefore : Tafter;
+  const dRadius = grab(new RegExp('(?:نصف قطر|radius)[^0-9,،]{0,10}?' + N));
+  const dOuterBefore = grab(new RegExp('(?:قطر|diameter|dia\\.?|ø|across)[^0-9,،]{0,10}?' + N));
+  const dOuterAfter = grab(new RegExp(N + '\\s*(?:mm|مم)?\\s*(?:across|diameter|dia\\.?|قطر)'));
+  const dOuter = dOuterBefore != null ? dOuterBefore : dOuterAfter;
+  const triple = t.match(new RegExp(N + '\\s*(?:في|by|x|×)\\s*' + N + '\\s*(?:في|by|x|×)\\s*' + N));
+  const pair = t.match(new RegExp(N + '\\s*(?:في|by|x|×)\\s*' + N));
+  const nWord = Object.keys(WORDS).find((w) => t.includes(w));
+
+  let L = null, H = null, d = 0, n = 0;
+  if (isCircle) {
+    const outer = dRadius ? dRadius * 2 : dOuter;
+    if (!outer) return null;
+    L = H = Math.round(outer);
+    if (isRing) {
+      const rest = (t.match(new RegExp(N, 'g')) || []).map(num).filter((v) => v > 0 && v !== outer && v !== T && v !== (dRadius || 0));
+      const inner = rest.length ? rest[0] : outer / 2;
+      if (!(inner > 0.5 && inner < outer - 0.5)) return null;
+      d = Math.round(inner);
+      n = 1;
+    }
+  } else {
+    if (triple) { L = Math.round(num(triple[1])); H = Math.round(num(triple[2])); }
+    else if (pair) { L = Math.round(num(pair[1])); H = Math.round(num(pair[2])); }
+    else if (dOuter) { L = H = Math.round(dOuter); }
+    if (!L || !H) return null;
+    if (dHole && dHole !== L && dHole !== H) { d = Math.round(dHole); n = nWord ? WORDS[nWord] : 4; }
+  }
+  let thick = T;
+  if (thick == null && triple) thick = num(triple[3]);
+  if (thick == null) return null;
+  if (!(L >= 5 && L <= 2000 && H >= 5 && H <= 2000 && thick >= 1 && thick <= 500)) return null;
+  return { shape, L, H, T: Math.round(thick), d, n };
+}
+
+/* The panel beside the model shows the part that was described, drawn from the
+   same numbers it was built from, so it is never an unrelated example drawing. */
+function paintPlan(got) {
+  const host = $('#draw-plan');
+  const img = $('#draw-img');
+  const label = $('#draw-src');
+  if (label) label.textContent = 'From your description';
+  if (img) img.style.display = 'none';
+  const drop = $('#dropzone');
+  if (drop) drop.style.display = 'none';
+  if (!host) return;
+  const W = 440, H = 320, pad = 52;
+  const k = Math.min((W - 2 * pad) / got.L, (H - 2 * pad) / got.H);
+  const w = got.L * k, h = got.H * k;
+  const x0 = (W - w) / 2, y0 = (H - h) / 2;
+  let svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" height="100%" fill="none" stroke="currentColor" stroke-width="1.4" style="color:var(--ink)">';
+  if (got.shape === 'circle') {
+    const cx = W / 2, cy = H / 2;
+    svg += '<circle cx="' + cx + '" cy="' + cy + '" r="' + (w / 2) + '"/>';
+    if (got.d) svg += '<circle cx="' + cx + '" cy="' + cy + '" r="' + (got.d / 2) * k + '"/>';
+  } else {
+    svg += '<rect x="' + x0 + '" y="' + y0 + '" width="' + w + '" height="' + h + '"/>';
+    if (got.n > 0 && got.d > 0) {
+      const r = (got.d / 2) * k, inset = Math.max(r * 1.8, 4 * k);
+      if (got.n >= 4) {
+        [[x0 + inset, y0 + inset], [x0 + w - inset, y0 + inset], [x0 + w - inset, y0 + h - inset], [x0 + inset, y0 + h - inset]]
+          .forEach(([x, y]) => { svg += '<circle cx="' + x + '" cy="' + y + '" r="' + r + '"/>'; });
+      } else {
+        for (let i = 0; i < got.n; i++) {
+          const x = x0 + inset + (i * (w - 2 * inset)) / Math.max(1, got.n - 1);
+          svg += '<circle cx="' + x + '" cy="' + (y0 + h / 2) + '" r="' + r + '"/>';
+        }
+      }
+    }
+  }
+  svg += '<path d="M ' + x0 + ' ' + (y0 + h + 24) + ' H ' + (x0 + w) + '" stroke-width="0.9"/>';
+  svg += '<text x="' + (x0 + w / 2) + '" y="' + (y0 + h + 42) + '" text-anchor="middle" font-size="15" fill="currentColor" stroke="none">' + got.L + '</text>';
+  svg += '<path d="M ' + (x0 + w + 24) + ' ' + y0 + ' V ' + (y0 + h) + '" stroke-width="0.9"/>';
+  svg += '<text x="' + (x0 + w + 40) + '" y="' + (y0 + h / 2) + '" font-size="15" fill="currentColor" stroke="none">' + got.H + '</text>';
+  svg += '<text x="' + x0 + '" y="' + (y0 - 18) + '" font-size="14" fill="currentColor" stroke="none">t = ' + got.T + ' mm</text>';
+  svg += '</svg>';
+  host.innerHTML = svg;
+  host.hidden = false;
+}
+
+/* A photo or a traced figure takes the panel back. */
+function clearPlan() {
+  const host = $('#draw-plan');
+  if (host) { host.hidden = true; host.innerHTML = ''; }
+  const img = $('#draw-img');
+  if (img) img.style.display = '';
+}
+
+async function runDescribe() {
+  const input = $('#cad-desc');
+  const status = $('#cad-status');
+  const desc = (input && input.value || '').trim();
+  if (!desc) { if (status) status.textContent = 'Say what the part is first.'; return; }
+  const say = (t, ok) => { if (status) { status.textContent = t; status.classList.toggle('ok', !!ok); } };
+  const got = parseDescription(desc);
+  if (!got) {
+    say('Could not read that as a part. Say the shape and its numbers, like "plate 80 by 40 by 6" or "ring 40 across with a 20 hole".');
+    return;
+  }
+  profile = null;
+  vectorHoles = null;
+  typedSpec = { L: got.L, H: got.H, T: got.T, n: 0, d: 0 };
+  shapeOverride = got.shape === 'circle' ? 'plate' : got.shape;
+  const cx = got.L / 2, cy = got.H / 2;
+  if (got.shape === 'circle') {
+    // a disc is a polygon outline: the same shape code, the same STL
+    profile = { points: poly(cx, cy, got.L / 2, 72), width: got.L, height: got.H, corners: 72, vector: true };
+    vectorHoles = got.d ? [poly(cx, cy, got.d / 2, 72)] : null;
+  } else if (got.shape === 'plate' && got.n > 0 && got.d > 0) {
+    // a plate with holes goes down the same outline-and-cut-outs path the
+    // drawing uses, which is the one that is checked and exported every day
+    const rect = [[0, 0], [got.L, 0], [got.L, got.H], [0, got.H]];
+    const r = got.d / 2;
+    const inset = Math.max(r * 1.8, 4);
+    const pts = [];
+    if (got.n >= 4) {
+      pts.push([inset, inset], [got.L - inset, inset], [got.L - inset, got.H - inset], [inset, got.H - inset]);
+    } else {
+      for (let i = 0; i < got.n; i++) pts.push([inset + (i * (got.L - 2 * inset)) / Math.max(1, got.n - 1), cy]);
+    }
+    profile = { points: rect, width: got.L, height: got.H, corners: 4, vector: true };
+    vectorHoles = pts.map(([x, y]) => poly(x, y, r, 40));
+  }
+  recompute();
+  if (refused) { say(refused); return; }
+  paintPlan(got);
+  say('Built from your description: ' + fmt(spec.L) + ' × ' + fmt(spec.H) + ' × ' + fmt(spec.T) + ' mm, closed and checked.', true);
+}
+
+let lastCheck = null;
+
+function build() {
+  if (mesh) {
+    group.remove(mesh); mesh.geometry.dispose();
+    group.remove(edges); edges.geometry.dispose();
+  }
+  const shape = makeShape(spec);
+  const geo = new THREE.ExtrudeGeometry(shape, { depth: spec.T, bevelEnabled: false, curveSegments: 40, steps: 1 });
+  geo.center();
+  // Nothing is shown until the part proves itself: closed, manifold, and the
+  // size it measures is the size that was asked for.
+  const check = verifyPart(geo, spec, 1);
+  lastCheck = check.ok ? { ok: true, at: new Date().toISOString() } : { ok: false, why: check.problems[0] };
+  if (!check.ok) {
+    clearModel();
+    refused = 'The part did not come out right: ' + check.problems[0] + '.';
+    updateCaption();
+    return;
+  }
+  geo.computeVertexNormals();
+  const mat = new THREE.MeshStandardMaterial({
+    color: dark ? 0x3a3a3e : 0xe9e5dd, roughness: 0.52, metalness: 0.05,
+    polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1
+  });
+  mesh = new THREE.Mesh(geo, mat);
+  mesh.rotation.x = -Math.PI / 2;
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  group.add(mesh);
+
+  const eg = new THREE.EdgesGeometry(geo, 24);
+  const em = new THREE.LineBasicMaterial({ color: dark ? 0xEDE6DA : 0x1B2A41, transparent: true, opacity: 0.62 });
+  edges = new THREE.LineSegments(eg, em);
+  edges.rotation.x = -Math.PI / 2;
+  group.add(edges);
+  frame();
+}
+
+// Numbers read off a page are only useful if they could all be real. One absurd
+// value means the reading went wrong, so none of them are used.
+function saneRead(r) {
+  if (!r || !r.got) return null;
+  const lim = { L: [5, 2000], H: [5, 2000], T: [1, 500], d: [1, 500], n: [1, 20] };
+  for (const k of Object.keys(r.got)) {
+    if (!r.got[k]) continue;
+    const v = Number(r[k]);
+    const l = lim[k];
+    if (!l || !Number.isFinite(v) || v < l[0] || v > l[1]) return null;
+  }
+  return r;
+}
+
+function recompute() {
+  spec = mergeSpecs({ typed: typedSpec, read: saneRead(readSpec), shape: shapeOverride });
+  refused = '';
+  profileNote = '';
+
+  if (profile) {
+    // A profile has to look like a part before anything is built from it.
+    const pts = profile.points || [];
+    const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
+    const bw = Math.max(...xs) - Math.min(...xs);
+    const bh = Math.max(...ys) - Math.min(...ys);
+    const aspect = Math.max(bw, bh) / Math.max(1, Math.min(bw, bh));
+    const maxPts = profile.vector ? 600 : 24;
+    if (pts.length < 4 || pts.length > maxPts || bw < 10 || bh < 10 || aspect > 8 || selfIntersects(pts)) {
+      profile = null;
+      refused = 'Could not read this drawing — type the dimensions.';
+    }
+  }
+
+  if (!refused && profile) {
+    const src = spec.from || {};
+    // A number read off the page only counts if it could be a real part.
+    const readSane = Number.isFinite(spec.L) && spec.L >= 5 && spec.L <= 2000;
+    const known = src.L === 'typed' || (src.L === 'read' && readSane);
+    const target = known ? spec.L : (savedL || 100);
+    const k = target / profile.width;
+    const pts = profile.points.map(([x, y]) => [x * k, y * k]);
+    if (vectorHoles) spec.holes = vectorHoles.map((h) => h.map(([x, y]) => [x * k, y * k]));
+    const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
+    spec.profile = pts;
+    spec.shape = 'profile';
+    spec.L = Math.round(Math.max(...xs) - Math.min(...xs));
+    spec.H = Math.round(Math.max(...ys) - Math.min(...ys));
+    const thickNote = (spec.from || {}).T === 'example' ? `, ${spec.T} mm thick until you set it` : '';
+    profileNote = known
+      ? `Part read from the drawing: ${profile.corners} corners, scaled by your ${spec.L} mm${thickNote}.`
+      : `Part read from the drawing: ${profile.corners} corners. No usable size on the page, so it is shown ${spec.L} mm wide${thickNote} — type the real numbers and it rescales.`;
+  } else if (!profile) {
+    const src = spec.from || {};
+    // Without a traced outline, only numbers the person typed may build a part.
+    const typedOnly = (src.L === 'typed' || src.H === 'typed' || src.T === 'typed');
+    if (sawPhoto && !typedOnly) {
+      refused = 'Could not read this drawing — type the dimensions.';
+    }
+  }
+
+  if (refused) {
+    clearModel();
+    updateCaption();
+    return;
+  }
+
+  try { localStorage.setItem('draft.lastPart', JSON.stringify({ L: spec.L, H: spec.H, T: spec.T, n: spec.n, d: spec.d, shape: spec.shape, profile: spec.profile || null })); } catch (e) {}
+  build();
+  updateCaption();
+}
+
+function clearModel() {
+  if (mesh) { group.remove(mesh); mesh.geometry.dispose(); mesh = null; }
+  if (edges) { group.remove(edges); edges.geometry.dispose(); edges = null; }
+}
+
+function updateCaption() {
+  const cap = $('#cap-dims');
+  const sheet = $('#sheet-dims');
+  const note = $('#read-note');
+  if (refused) {
+    if (cap) cap.textContent = 'Nothing built';
+    if (sheet) sheet.textContent = '—';
+    if (note) { note.textContent = refused; note.classList.remove('ok'); }
+    return;
+  }
+  if (cap) cap.textContent = `${fmt(spec.L)} × ${fmt(spec.H)} × ${fmt(spec.T)} mm`;
+  if (sheet) sheet.textContent = `${fmt(spec.L)} × ${fmt(spec.H)} × ${fmt(spec.T)}`;
+  if (note) {
+    const src = spec.from || {};
+    const bits = [];
+    const label = { L: 'length', H: 'height', T: 'thickness', d: 'hole Ø', n: 'holes' };
+    const bySrc = { typed: [], read: [], example: [] };
+    for (const k of ['L', 'H', 'T', 'd', 'n']) if (src[k]) bySrc[src[k]].push(label[k] + ' ' + spec[k]);
+    if (bySrc.typed.length) bits.push('from your line: ' + bySrc.typed.join(', '));
+    if (bySrc.read.length) bits.push('read from the drawing: ' + bySrc.read.join(', '));
+    if (bySrc.example.length) bits.push('example values: ' + bySrc.example.join(', '));
+    note.textContent = profileNote ? (profileNote + (bits.length ? ' · ' + bits.join(' · ') : '')) : bits.join(' · ');
+    note.classList.toggle('ok', !!profileNote || bySrc.typed.length > 0 || bySrc.read.length > 0);
+  }
+}
+
+const fmt = (n) => (Math.round(n * 100) / 100).toString();
+
+function loadImage(file) {
+  vectorHoles = null;
+  clearPlan();
+  const fr = new FileReader();
+  fr.onload = () => {
+    lastImage = fr.result;
+    sawPhoto = true;
+    const img = $('#draw-img');
+    img.src = lastImage;
+    $('#dropzone').style.display = 'none';
+    $('#draw-src').textContent = 'Photo · ' + (file.name || 'camera').slice(0, 22);
+    const trace = () => {
+      try { profile = traceProfile(img); } catch (e) { profile = null; console.warn('outline', e); }
+      recompute();
+    };
+    if (img.complete && img.naturalWidth) trace();
+    else img.onload = trace;
+    runOCR();
+  };
+  fr.readAsDataURL(file);
+}
+
+// Tesseract is only fetched when a drawing actually needs reading, so it is not
+// part of the first load of the app.
+function loadTesseract() {
+  if (window.Tesseract) return Promise.resolve();
+  return new Promise((res, rej) => {
+    const s = document.createElement('script');
+    s.src = 'vendor/tess/tesseract.min.js';
+    s.onload = res;
+    s.onerror = () => rej(new Error('ocr-unavailable'));
+    document.head.appendChild(s);
+  });
+}
+
+async function getWorker() {
+  if (ocrWorker) return ocrWorker;
+  await loadTesseract();
+  if (!window.Tesseract) throw new Error('ocr-unavailable');
+  ocrWorker = await window.Tesseract.createWorker('eng', 1, {
+    workerPath: 'vendor/tess/worker.min.js',
+    corePath: 'vendor/tess/',
+    langPath: 'vendor/tess',
+    gzip: true,
+    logger: (m) => { if (m.status && m.status.includes('recognizing')) $('#read-note').textContent = 'Reading the drawing…'; }
+  });
+  return ocrWorker;
+}
+
+// Dimension numbers are small on a photographed page; give the reader a bigger,
+// flatter copy before it looks for them.
+function prepForOCR(src) {
+  const img = $('#draw-img');
+  const nw = img.naturalWidth || img.width || 800;
+  const nh = img.naturalHeight || img.height || 600;
+  const s = Math.min(2.4, 1600 / Math.max(nw, nh));
+  const c = document.createElement('canvas');
+  c.width = Math.round(nw * s); c.height = Math.round(nh * s);
+  const ctx = c.getContext('2d');
+  try { ctx.filter = 'grayscale(1) contrast(1.55) brightness(1.06)'; } catch (e) {}
+  ctx.drawImage(img, 0, 0, c.width, c.height);
+  try { return c.toDataURL('image/png'); } catch (e) { return src; }
+}
+
+function say(msg) { return profileNote ? profileNote + ' ' + msg : msg; }
+
+async function runOCR() {
+  if (!lastImage) return;
+  const note = $('#read-note');
+  note.textContent = 'Reading the drawing…';
+  note.classList.remove('ok');
+  try {
+    const w = await getWorker();
+    try { await w.setParameters({ tessedit_pageseg_mode: '11' }); } catch (e) {}
+    const { data } = await w.recognize(prepForOCR(lastImage));
+    const text = (data.text || '').replace(/\n/g, ' ');
+    const parsed = parseDims(text, 'mm');
+    const found = ['L', 'H', 'T', 'd'].filter(k => parsed.got && parsed.got[k]);
+    if (!found.length) {
+      readSpec = null;
+      note.textContent = say('No numbers could be read off this drawing — type them below and the model follows you.');
+      recompute();
+      return;
+    }
+    if (!saneRead(parsed)) {
+      readSpec = null;
+      recompute();
+      note.textContent = say('The numbers on the page could not be read with confidence, so none are used — type them below.');
+      return;
+    }
+    readSpec = parsed;
+    recompute();
+    const readText = 'Numbers read from the page: ' + found.map(k => ({ L: 'length', H: 'height', T: 'thickness', d: 'hole Ø' }[k]) + ' ' + parsed[k]).join(', ');
+    if (refused) {
+      // the caption says nothing was built; the note must not claim a part was read
+      note.classList.remove('ok');
+      note.textContent = say(readText + ', but the outline could not be traced, so no part is built.');
+      return;
+    }
+    note.classList.add('ok');
+    note.textContent = say(readText + ' — type anything to correct it.');
+  } catch (e) {
+    note.textContent = say('Could not read the drawing here — type the numbers and it still builds.');
+    console.warn('ocr', e);
+  }
+}
+
+function download() {
+  if (spec && spec.profile && spec.profile.length > 2) {
+    try { savePart({ ...spec, unit, check: lastCheck, exported: new Date().toISOString() }); } catch (e) { console.warn('save part', e); }
+  }
+  try {
+    const geo = mesh.geometry.clone();
+    geo.rotateX(-Math.PI / 2);
+    geo.computeVertexNormals();
+    const blob = toSTL(geo);
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `draft-part-${fmt(spec.L)}x${fmt(spec.H)}x${fmt(spec.T)}mm.stl`;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    toast('STL saved · ' + a.download);
+  } catch (e) {
+    toast('Could not build the file: ' + e.message);
+  }
+}
+
+/* A drawing that was asked for in words arrives here: its outline came from the
+   figure the model drew, its size from what was asked for. From this point it is
+   the same part, the same checker and the same STL as a traced photograph. */
+export function useTracedProfile(p, size, figure) {
+  if (!p || !p.ok || !p.points || p.points.length < 4) return false;
+  // The numbers the person gave are the truth. The figure the model drew decides
+  // the shape, not the size: a sketch whose own proportions are off must not turn
+  // into a part at the wrong size, so the outline is fitted to the size asked for
+  // and the checker then measures it back against that.
+  const pts = p.points || [];
+  const xs = pts.map(q => q[0]), ys = pts.map(q => q[1]);
+  const x0 = Math.min(...xs), y0 = Math.min(...ys);
+  const bw = Math.max(...xs) - x0, bh = Math.max(...ys) - y0;
+  if (size && size.L > 0 && size.H > 0 && bw > 1 && bh > 1) {
+    const kx = size.L / bw, ky = size.H / bh;
+    profile = { ...p, points: pts.map(([x, y]) => [(x - x0) * kx, (y - y0) * ky]), width: size.L, height: size.H };
+  } else {
+    profile = p;
+  }
+  shapeOverride = null;
+  readSpec = null;
+  typedSpec = { L: size.L, H: size.H, T: size.T, n: 0, d: 0 };
+  sawPhoto = true;
+  savedL = 0;
+  if (figure) {
+    lastImage = figure;
+    const img = $('#draw-img');
+    if (img) img.src = figure;
+    const src = $('#draw-src');
+    if (src) src.textContent = 'Drawn from your words';
+    const drop = $('#dropzone');
+    if (drop) drop.style.display = 'none';
+  }
+  recompute();
+  return !refused && !!(spec && spec.profile);
+}
+
+/* The drawing screen loads on demand, so a part that arrives from the "ask for a
+   drawing" screen waits here until the tracer is ready to take it. */
+let pendingTraced = null;
+let pendingVector = null;
+export function queueTracedProfile(p, size, figure) { pendingTraced = { p, size, figure }; return true; }
+export function queueVectorPart(v, figure) { pendingVector = { v, figure }; return true; }
+export function applyQueuedProfile() {
+  if (pendingVector) {
+    const { v, figure } = pendingVector;
+    pendingVector = null;
+    return useVectorProfile(v, figure);
+  }
+  if (!pendingTraced) return false;
+  const { p, size, figure } = pendingTraced;
+  pendingTraced = null;
+  return useTracedProfile(p, size, figure);
+}
+
+/* A part that came from a figure, with its cut-outs: the outline and the holes
+   are already in millimetres and already the size that was asked for, so it goes
+   to the same checker and the same STL without being traced from a picture. */
+export function useVectorProfile(s, figure) {
+  if (!s || !Array.isArray(s.profile) || s.profile.length < 3) return false;
+  // A drawn figure is exact geometry, not a noisy trace: a circle legitimately
+  // arrives as twenty-odd points, so it is not held to the traced-photo limit.
+  profile = { points: s.profile, width: s.L, height: s.H, corners: s.profile.length, ok: true, vector: true };
+  vectorHoles = Array.isArray(s.holes) ? s.holes : null;
+  typedSpec = { L: s.L, H: s.H, T: s.T, n: 0, d: 0 };
+  readSpec = null;
+  shapeOverride = null;
+  sawPhoto = true;
+  savedL = 0;
+  if (figure) {
+    lastImage = figure;
+    const img = $('#draw-img');
+    if (img) img.src = figure;
+    const src = $('#draw-src');
+    if (src) src.textContent = 'Drawn from your words';
+    const drop = $('#dropzone');
+    if (drop) drop.style.display = 'none';
+  }
+  recompute();
+  return !refused && !!(spec && spec.profile);
+}
+
+export function setDrawTheme(isDark) {
+  dark = isDark;
+  if (mesh) {
+    mesh.material.color.set(isDark ? 0x3a3a3e : 0xece8e0);
+    edges.material.color.set(isDark ? 0xEDE6DA : 0x1B2A41);
+  }
+}
+
+export function tick() {
+  if (!renderer) return;
+  controls.update();
+  renderer.render(scene, camera);
+}
+
+function toast(msg) {
+  const t = $('#toast');
+  t.textContent = msg; t.classList.add('on');
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => t.classList.remove('on'), 2600);
+}
