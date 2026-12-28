@@ -1,3 +1,5 @@
+import { repairTerms } from './terms.js';
+
 // Two recognizers behind one interface.
 //  local  : Whisper (bundled model, offline, no key)
 //  google : Chrome's own recognizer (online, no key, strongest on Egyptian Arabic)
@@ -25,7 +27,11 @@ function googleEngine(opts) {
         const txt = (r[0] && r[0].transcript || '').trim();
         if (!txt) continue;
         if (r.isFinal) {
-          opts.onLine({ text: txt, lang: opts.lang, t0: (t0 - opts.origin) / 1000, t1: (Date.now() - opts.origin) / 1000 });
+          // The decoder is single-language, so an English term inside an Arabic
+          // sentence arrives transliterated. The lecture's own vocabulary puts
+          // it back, and only when the match is unambiguous.
+          const fixed = repairTerms(txt, opts.terms || []);
+          opts.onLine({ text: fixed.text, lang: opts.lang, t0: (t0 - opts.origin) / 1000, t1: (Date.now() - opts.origin) / 1000, fixed: fixed.hits });
         } else interim += txt + ' ';
       }
       if (interim.trim()) opts.onInterim(interim.trim());
@@ -80,7 +86,12 @@ function localEngine(opts) {
     if (m.type === 'progress') { if (m.p && m.p.status==='ready') console.log('[stt] model ready'); opts.onProgress && opts.onProgress(m.p); return; }
     if (m.type === 'loaded') { opts.onStatus && opts.onStatus('ready', m.threads); return; }
     if (m.type === 'ready') { opts.onStatus && opts.onStatus('ready'); return; }
-    if (m.type === 'text') { console.log('[stt] text', m.id, JSON.stringify(m.text)); opts.onLine({ text: m.text, lang: opts.lang, id: m.id, ms: m.ms, t0: m.t0 }); return; }
+    if (m.type === 'text') {
+      const fixed = repairTerms(m.text, opts.terms || []);
+      if (fixed.hits.length) console.log('[stt] terms', JSON.stringify(fixed.hits));
+      opts.onLine({ text: fixed.text, lang: opts.lang, id: m.id, ms: m.ms, t0: m.t0, fixed: fixed.hits });
+      return;
+    }
     if (m.type === 'error') { console.log('[stt] error', m.error); opts.onFail(m.error); }
   };
 

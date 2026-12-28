@@ -6,6 +6,7 @@ import { prepare, fileKind } from './attach.js';
 import { partSVG } from './geometry.js';
 import { parts, renamePart, removePart } from './parts.js';
 import { mmss } from './text.js';
+import { termsFrom } from './terms.js';
 
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
@@ -808,9 +809,13 @@ function startRecording(meta) {
 }
 
 function engineOpts() {
+  // The vocabulary the recogniser is held to: the terms this lecture already
+  // carries, plus the app's own short glossary of technical terms.
+  const vocab = termsFrom((rec.segments || []).map(s => s.text || s));
   return {
     lang: rec.lang,
     origin: rec.origin,
+    terms: vocab,
     onLine: onLine,
     onInterim: (t) => { rec.interim = t; paintTranscript(); },
     onRms: onRms,
